@@ -466,8 +466,6 @@ export async function runPass(pass, text, onChunk = null) {
                 UserParts.push(`<scene_context>\n${SceneContext}\n</scene_context>`);
             }
         }
-    } catch (e) {
-        console.warn("Recast: Error applying regex to raw text for pass " + pass.name, e);
     }
 
     // Apply ST Regex to outgoing prompts (enables prompt-only rules like 'Alter Outgoing Prompt')
