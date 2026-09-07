@@ -60,9 +60,13 @@
                             <input type="checkbox" id="recast_debug_mode" />
                             <span>Debug Mode</span>
                         </label>
-                        <label class="checkbox_label" title="Apply Regex to outgoing system prompts (excluding the message to transform)">
-                            <input type="checkbox" id="recast_apply_regex_prompts" />
-                            <span>Apply regex on system prompts</span>
+                        <label class="checkbox_label" title="Apply SillyTavern Regex scripts to the text each pass transforms and to the pipeline result (assistant-output scripts that allow depth 0 or have no depth limit)">
+                            <input type="checkbox" id="recast_regex_on_output" />
+                            <span>Apply regex to pass input &amp; output</span>
+                        </label>
+                        <label class="checkbox_label" title="Apply SillyTavern Regex scripts to every context message individually, honoring each script's depth limits and user/assistant placement">
+                            <input type="checkbox" id="recast_regex_on_context" />
+                            <span>Apply regex to context messages</span>
                         </label>
                         <label class="checkbox_label" title="Enable this if you are having API issues with passes">
                             <input type="checkbox" id="recast_legacy_api" />
@@ -159,6 +163,7 @@
     </div>
     <div class="rc-diff-footer">
         <button id="recast_diff_reject" class="menu_button red_button rc-diff-btn"><i class="fa-solid fa-xmark"></i> Reject</button>
+        <button id="recast_diff_retry" class="menu_button rc-diff-btn rc-diff-retry-btn" title="Re-run the same passes from the original text (hold / right-click: pick a retry scope)"><i class="fa-solid fa-rotate-right"></i> Retry</button>
         <button id="recast_diff_accept" class="menu_button rc-diff-btn rc-diff-accept-btn"><i class="fa-solid fa-check"></i> Accept</button>
     </div>
 </div>
@@ -190,7 +195,7 @@
                 <input type="checkbox" class="pass-enabled" checked title="Enable/Disable pass" />
                 <input type="text" class="pass-name text_pole flex1" placeholder="Pass Name" style="margin-left: 5px;" />
             </div>
-            <div style="display: flex; align-items: center; gap: 2px;">
+            <div class="recast-pass-actions">
                 <button class="menu_button pass-toggle-details fa-solid fa-chevron-down" title="Toggle Details"></button>
                 <div style="position: relative; display: inline-block;">
                     <button class="menu_button pass-menu-btn fa-solid fa-ellipsis-vertical" title="Pass Options"></button>
@@ -221,6 +226,7 @@
                 <span style="min-width: 120px;" title="Which connection profile should this pass use?">Connection:</span>
                 <select class="pass-connection text_pole flex1"></select>
             </div>
+            <div class="pass-structured-compat-warning recast-structured-hidden"></div>
 
             <div class="flex-container alignitemscenter" style="margin-bottom: 5px;">
                 <span style="min-width: 120px;" title="Messages to include">Context Length:</span>
@@ -234,13 +240,31 @@
             <div style="margin-bottom: 5px;">
                 <div class="flex-container alignitemscenter justifyspacebetween">
                     <span>Prefill:</span>
-                    <select class="pass-prefill-role text_pole" title="Role to inject this message as">
-                        <option value="assistant">Assistant</option>
-                        <option value="user">User</option>
-                        <option value="system">System</option>
-                    </select>
+                    <span class="flex-container alignitemscenter" style="gap: 5px;">
+                        <select class="pass-prefill-mode text_pole" title="Message: inject the prefill as a prompt message (classic). Structured: enforce it via JSON Schema structured outputs — the model must generate the prefill itself to satisfy the schema.">
+                            <option value="message">Message</option>
+                            <option value="structured">Structured</option>
+                        </select>
+                        <select class="pass-prefill-role text_pole" title="Role to inject this message as">
+                            <option value="assistant">Assistant</option>
+                            <option value="user">User</option>
+                            <option value="system">System</option>
+                        </select>
+                    </span>
                 </div>
                 <textarea class="pass-prefill text_pole" rows="2" style="width: 100%; resize: vertical; margin-top: 5px;" placeholder="Optional prefill..."></textarea>
+                <div class="pass-structured-options recast-structured-hidden" style="margin-top: 5px;">
+                    <div class="flex-container alignitemscenter" style="gap: 10px; flex-wrap: wrap;">
+                        <label class="checkbox_label" style="margin: 0;" title="Remove the enforced prefill text from the final pass result (keeps classic-prefill parity: the result is the continuation)">
+                            <input type="checkbox" class="pass-prefill-strip" />
+                            <span>Strip prefix</span>
+                        </label>
+                        <label class="flex-container alignitemscenter" style="margin: 0; gap: 5px;" title="Minimum characters the model must generate after the prefill before it is allowed to stop">
+                            <span style="white-space: nowrap;">Min chars after:</span>
+                            <input type="number" class="pass-prefill-min-chars text_pole" style="width: 70px;" value="80" min="1" max="10000" />
+                        </label>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

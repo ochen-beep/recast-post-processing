@@ -11,10 +11,18 @@ let isSteppedThinkingActive = false; // Stepped Thinking specific variables
 // INIT
 // Initializes listeners for specific extension events to prevent conflicts
 export async function initCompatibilityListeners(onHideNextAiMessageReArm) {
-    await new Promise(resolve => setTimeout(resolve, 5000));
-    
     const st = getContext();
     if (!st || !st.eventSource) return;
+
+    // ST 1.18.0 removed the GENERATION_MUTEX_* events (replaced by SimpleMutex in extensions.js),
+    // and Stepped Thinking is not installed. Don't hang dead listeners or wait 5s for nothing.
+    if (!st.event_types?.GENERATION_MUTEX_CAPTURED || !st.event_types?.GENERATION_MUTEX_RELEASED) {
+        console.warn(`${LOG_PREFIX} GENERATION_MUTEX events not present in this SillyTavern build. Compatibility mode is inactive.`);
+        return;
+    }
+
+    // Wait for other extensions (e.g. Stepped Thinking) to register their mutex events before hooking them.
+    await new Promise(resolve => setTimeout(resolve, 5000));
 
     // Listen for Stepped Thinking mutex capture
     st.eventSource.on('GENERATION_MUTEX_CAPTURED', () => {

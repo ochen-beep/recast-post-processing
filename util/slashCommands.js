@@ -96,7 +96,13 @@ export function initSlashCommands() {
             }
             
             // Background async processing
-            (async () => {
+            // Bulk mode forces inline replacement: runPipeline otherwise blocks on the diff
+            // modal (isProcessing stays locked until Accept/Reject), which would make every
+            // subsequent message return {skipped:'busy'} and no-op.
+            const settings = extension_settings[extensionName];
+            const prevReplaceInline = settings.replace_inline;
+            settings.replace_inline = true;
+            try {
                 for (let i = fromId; i <= toId; i++) {
                     const msg = st.chat[i];
                     if (msg && !msg.is_user) {
@@ -106,7 +112,9 @@ export function initSlashCommands() {
                         }
                     }
                 }
-            })();
+            } finally {
+                settings.replace_inline = prevReplaceInline;
+            }
             
             return "";
         },
@@ -221,37 +229,26 @@ export function initSlashCommands() {
                 return "";
             }
             
-            // Temporarily swap out active preset passes?
-            // "Make this as undisruptive as possible to index.js"
-            // Let's create a temporary modified preset and set it
+            // Run only the selected passes via runPipeline's options. The old
+            // approach temporarily rewrote the active preset's passes and restored
+            // them in a finally — no preset state is touched anymore.
             const settings = extension_settings[extensionName];
             const originalIdx = presetManager.getActivePresetIndex();
-            
+
             if (originalIdx === -1) {
                 toastr.warning("No active preset to modify.");
                 return "";
             }
-            
-            const originalPreset = settings.presets[originalIdx];
-            const tempPasses = originalPreset.passes.map((p, idx) => {
-                return { ...p, enabled: passIndexesToRun.includes(idx) };
-            });
-            
-            // Temporarily store original passes
-            const originalPassesBackup = JSON.parse(JSON.stringify(originalPreset.passes));
-            
-            // Set modified passes
-            originalPreset.passes = tempPasses;
-            
-            // Await the pipeline run so we can restore it safely afterwards
-            // runPipeline manages its own state, but we need to wait for it.
-            try {
-                await runPipeline(msg.mes, targetId);
-            } finally {
-                // Restore original passes
-                originalPreset.passes = originalPassesBackup;
-                // Don't saveSettings so it doesn't write to file the temp state.
+
+            const selectedPasses = settings.presets[originalIdx].passes
+                .filter((p, idx) => passIndexesToRun.includes(idx));
+
+            if (selectedPasses.length === 0) {
+                toastr.warning("No passes matched the provided indices.");
+                return "";
             }
+
+            await runPipeline(msg.mes, targetId, false, "", { passes: selectedPasses });
 
             return "";
         },

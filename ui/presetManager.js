@@ -13,6 +13,17 @@ export const extensionName = "Recast";
 let addPassToUIFn = null;
 let saveSettingsFn = null;
 let refreshMacrosFn = null;
+let refreshMacrosTimer = null;
+
+// Preset names are user-controlled and interpolated into HTML below — always escape them.
+function escapeHtml(str) {
+    return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
 
 export const presetManager = {
     init: function(addPassFn, saveFn, refreshFn = null) {
@@ -48,6 +59,18 @@ export const presetManager = {
         return extension_settings[extensionName].presets.findIndex(p => p.name === extension_settings[extensionName].active_preset);
     },
 
+    // Debounced macro refresh: saveActivePreset runs on every keystroke in the pass
+    // editor, but macro names only depend on pass id/name. Re-registering every macro
+    // (with stack-trace detection inside ST's registry) per keystroke is wasted work.
+    scheduleMacrosRefresh: function() {
+        if (!refreshMacrosFn) return;
+        clearTimeout(refreshMacrosTimer);
+        refreshMacrosTimer = setTimeout(() => {
+            refreshMacrosTimer = null;
+            refreshMacrosFn();
+        }, 300);
+    },
+
     saveActivePreset: function() {
         const idx = this.getActivePresetIndex();
         if (idx === -1) return;
@@ -62,6 +85,9 @@ export const presetManager = {
                 prompt: $(this).find(".pass-prompt").val(),
                 prefill: $(this).find(".pass-prefill").val() || "",
                 prefillRole: $(this).find(".pass-prefill-role").val() || "assistant",
+                prefillMode: $(this).find(".pass-prefill-mode").val() || "message",
+                prefillMinChars: parseInt($(this).find(".pass-prefill-min-chars").val(), 10) || 80,
+                prefillStrip: $(this).find(".pass-prefill-strip").prop("checked") !== false,
                 connection: $(this).find(".pass-connection").val(),
                 injectWorldInfo: $(this).find(".pass-inject-world-info").prop("checked"),
                 injectWIOutlets: $(this).find(".pass-inject-wi-outlets").prop("checked"),
@@ -71,7 +97,7 @@ export const presetManager = {
         });
         
         extension_settings[extensionName].presets[idx].passes = passes;
-        if (refreshMacrosFn) refreshMacrosFn();
+        this.scheduleMacrosRefresh();
         saveSettingsDebounced();
     },
 
@@ -227,10 +253,11 @@ export const presetManager = {
         extension_settings[extensionName].presets.forEach(p => {
             const isActive = p.name === extension_settings[extensionName].active_preset;
             const activeTag = isActive ? `<span class="rc-pm-active-tag">Active</span>` : "";
+            const safeName = escapeHtml(p.name);
             const itemHtml = `
-                <div class="rc-pm-item" data-name="${p.name}">
+                <div class="rc-pm-item" data-name="${safeName}">
                     <div class="rc-pm-drag fa-solid fa-grip-vertical"></div>
-                    <div class="rc-pm-name">${p.name} ${activeTag}</div>
+                    <div class="rc-pm-name">${safeName} ${activeTag}</div>
                     <div class="rc-pm-actions">
                         <button class="menu_button rc-pm-rename fa-solid fa-pen" title="Rename"></button>
                         <button class="menu_button red_button rc-pm-delete fa-solid fa-trash" title="Delete"></button>

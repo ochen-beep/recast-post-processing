@@ -41,11 +41,14 @@ Essentially, this picks up a response, processes it through each pass in your pi
 ## ✨ Features
 
 - **Force LLMs to comply with strict rules:** Make models respect character personalities, speech, complex prose styles, world rules & systems, banned words/behavior or anything else you may want them to!
+- **Structured Prefill (per pass):** Optionally enforce a pass prefill via JSON Schema structured outputs instead of injecting it as a message — the model has to *generate* the prefill itself, so it cannot refuse at the first token, and it works on models that dropped assistant-prefill support. Works with any connection profile selected for the pass, not just the main one.
 - **Multi-Pass Pipeline:** Chain multiple prompts together. E.g., Pass 1: "Verify character behavior", Pass 2: "Enhance prose".
 - **Customizeable Passes:** Make any prompt for any kind of work, including spicing up the text or adding HTML or XML tags.
 - **Reliable Bans:** Ban words, phrases or character behaviors with context awareness and without lobotomizing your model's creativity.
 - **Model Agnostic (Connection Profiles):** Use different models for different tasks! Use an emotionally aware model for character validation, and a reasoning model for prose refinement. *(Requires Connection Profiles)*
 - **ST Features Integration:** Supports injection of Character Cards, World Info, WI Outlets, Macros, and Scene Context into your post-processing passes.
+- **ST Regex Integration:** Your SillyTavern regex scripts apply to what passes see and produce, with per-message depth and placement honored (see below).
+- **Scroll Respect:** Streaming and pipeline updates never drag the chat back down while you are scrolled away reading.
 - **Diff Viewer:** Review, edit, accept, or reject the changes made by the pipeline with a clean side-by-side diff UI.
 - **Highly Customizable:**
   - Auto-run on generation or trigger manually.
@@ -68,6 +71,35 @@ Essentially, this picks up a response, processes it through each pass in your pi
 
 *The settings are per-pass and are available by clicking on the arrow:*
 ![Extension UI](https://raw.githubusercontent.com/closuretxt/closure-imgdump/refs/heads/main/pass%20settings2.png)
+
+### Structured Prefill (per pass)
+
+Each pass prefill has two modes, selected next to the prefill field:
+
+- **Message (default, classic):** the prefill is injected as a prompt message with the chosen role. Exactly the behavior of previous versions — existing presets are untouched.
+- **Structured:** the prefill is *not* sent as a message. For OpenAI-style providers, Recast builds a JSON Schema whose `response` string must match a regex pattern anchored at your prefill. For Gemini-style profiles, it uses a portable envelope with a one-value `prefix` enum and a separate `response` continuation because Gemini does not document arbitrary string regex patterns. The model has to produce the constrained structure itself, and Recast joins it back into normal pass text.
+
+Notes and options:
+
+- Works with **any connection profile selected for the pass** (the schema rides inside the pass's own request). OpenAI, OpenRouter, Mistral, xAI, Groq, and other native OpenAI-style structured-output sources use a regex-anchored response field. Native Google AI Studio/Vertex Gemini and Custom profiles whose model name contains `gemini` use a portable structured envelope (`prefix` as a one-value enum plus a separate `response` continuation), because Gemini's documented schema subset does not provide arbitrary regex `pattern` constraints for string fields. The envelope still requires the endpoint to support JSON Schema structured output and enum fields. Sources that turn `json_schema` into a prompt hack (Claude direct, DeepSeek, Z.ai, SiliconFlow, Moonshot, AI21) are detected and the pass fails with a clear error instead of silently doing nothing; the pass settings UI shows the same warning upfront.
+- **Strip prefix** (on by default): the enforced prefix is removed from the pass result, so the output is the continuation — the same semantics as a classic prefill. Disable it if the prefix is part of the desired output (e.g. forcing a leading tag). Keep it on for multi-line prefills: newlines are encoded to a `<NL>` token in the schema and decoded back on strip.
+- **Min chars after** (default 80): for OpenAI-style regex schemas this is a hard minimum; for Gemini envelope schemas it is included as a clear continuation instruction because Gemini's portable schema subset does not expose the same regex/length constraint.
+- After generation the reply is **audited** against the pattern: if the provider accepted the schema but silently ignored the constraint, you get a visible warning instead of a quietly degraded output.
+- On request errors a structured pass **does not fall back to another profile** (the constraint is tied to the model it was configured for); the streaming retry on the same profile still applies.
+- Keep prefills reasonably short: very long prefills produce very large patterns and some providers reject oversized schemas.
+
+### Regex Integration
+
+Two toggles in Advanced Settings control how your SillyTavern regex scripts interact with the pipeline (both on by default):
+
+- **Apply regex to pass input & output:** filters the text each pass transforms and the pipeline result. The pipeline result occupies the current message slot, so scripts with depth limits behave exactly as they do on a fresh reply — a script restricted to depth 0 (latest message) fires here, one restricted to deeper messages does not.
+- **Apply regex to context messages:** every context message a pass receives is filtered individually, with its own depth (the transformed message is depth 0, the newest context message is 1) and its own placement — user-input scripts clean user messages, AI-output scripts clean assistant messages. Depth- and role-scoped context scripts therefore behave in passes the same way they behave during a normal generation.
+
+Removed in 2.0.0: the old "Apply regex on system prompts" toggle. It re-applied scripts to a prompt whose context had already been filtered, double-applying per-message rules; the two toggles above cover its use cases without the double application. Note for "Scene Context as Roles": message content is sent as-is per role (no `Name:` prefix), so scripts anchored to the start of an assistant reply now match the context too.
+
+### Scroll Respect
+
+While a pipeline runs, Recast never forces the chat to the bottom unless you are already there: streaming renders follow the stream only when you sit at the bottom, and the final message update pins your scroll position for a moment against third-party reactions (other extensions scrolling the chat on `MESSAGE_EDITED`). Any wheel, touch, or keyboard scroll from you releases the pin instantly.
 
 ### Recommended Workflow
 - **Chat Completion** - This extension requires at least one Chat Completion endpoint, but we recommend at least two.
