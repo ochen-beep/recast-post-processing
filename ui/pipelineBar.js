@@ -1,4 +1,6 @@
 // If streaming is on, makes the pipeline bar compare word count between the last pass and the one right now, kinda trying to make it show progress. Doesn't work with hyperfast models.
+import { tr, trFormat } from "../util/i18n.js";
+
 export class PipelineBar {
     constructor() {
         this.progressBar = null;
@@ -67,7 +69,7 @@ export class PipelineBar {
         this.isActive = true;
         
         this.progressBar.fadeIn(200);
-        this.progressText.text(`Starting pipeline...`);
+        this.progressText.text(tr(`Starting pipeline...`, "recast.progress.starting"));
         this.progressFill.css("width", `0%`);
         this.formShield.addClass("recast-input-active");
     }
@@ -77,7 +79,7 @@ export class PipelineBar {
         this.basePercent = (index / this.totalPasses) * 100;
         this.passPercentInfluence = (1 / this.totalPasses) * 100;
         
-        this.progressText.text(`Pass ${index + 1}/${this.totalPasses}: ${passName}`);
+        this.progressText.text(trFormat(`Pass {index}/{total}: {name}`, "recast.progress.pass", { index: index + 1, total: this.totalPasses, name: passName }));
         this.progressFill.css("width", `${this.basePercent}%`);
     }
 
@@ -113,7 +115,7 @@ export class PipelineBar {
     complete() {
         this.isActive = false;
         this.progressFill.css("width", `100%`);
-        this.progressText.text(`Pipeline complete!`);
+        this.progressText.text(tr(`Pipeline complete!`, "recast.progress.complete"));
         setTimeout(() => {
             this.hide();
         }, 1500);

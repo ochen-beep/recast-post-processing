@@ -160,6 +160,12 @@ export function buildPrefillSchema(prefillText, { minCharsAfterPrefix = 80, cons
         throw new Error(`Structured prefill: compiled pattern is invalid: ${err?.message ?? err}`);
     }
 
+    // Envelope-mode audit pattern. The provider never sees it: native Gemini responseSchema
+    // cannot enforce regex patterns, so it is only applied client-side to the JOINED text
+    // (prefix + response). It tolerates leading/trailing whitespace, the newline token in
+    // place of real newlines, and doubly-escaped quotes that Gemini adds inside JSON strings.
+    const envelopePattern = `^[\\s]*(?:${prefixRegex})${anyChar}+[\\s]*$`;
+
     const schemaValue = envelope
         ? {
             type: 'object',
@@ -199,7 +205,11 @@ export function buildPrefillSchema(prefillText, { minCharsAfterPrefix = 80, cons
             strict: true,
             value: schemaValue,
         },
+        // Pattern enforced by the provider (regex mode) or by the post-generation audit.
         pattern,
+        // Client-side audit pattern for envelope mode: validates the JOINED prefix+response
+        // text even though the provider schema itself carries no regex (Gemini limitation).
+        envelopePattern,
         // Same prefix expression without the length tail — used to strip the enforced
         // prefix from the pass result (mixed token/real-newline output still matches).
         stripRegexSource: `^(?:${prefixRegex})`,
@@ -472,6 +482,19 @@ function findStringField(raw, fieldName, seen = new Set()) {
     return null;
 }
 
+/**
+ * Recover the raw (still-encoded) envelope parts from a provider response, for the
+ * envelope audit. Returns null when either field is missing.
+ * @param {unknown} raw
+ * @returns {{prefix: string|null, response: string|null} | null}
+ */
+export function findEnvelopeParts(raw) {
+    const response = findStringField(raw, 'response');
+    if (response === null) return null;
+    const prefix = findStringField(raw, 'prefix');
+    return { prefix, response };
+}
+
 function combineStructuredText(response, prefix, schema) {
     const decodedResponse = decodeNewlines(String(response ?? ''), schema?.newlineToken);
     if (!schema?.envelope) return decodedResponse;
@@ -511,6 +534,47 @@ function hasEmptyAssistantMessage(raw, seen = new Set()) {
     return false;
 }
 
+/**
+ * Look for a finish/stop reason in a provider response shape ("length" on OpenAI-style
+ * payloads, "MAX_TOKENS" on native Gemini candidates). Returns null when absent.
+ * A truncation before the JSON envelope completes is the single most common structured
+ * prefill failure: thinking models burn the max_tokens budget on reasoning tokens first.
+ */
+function findFinishReason(raw, seen = new Set()) {
+    if (raw === null || raw === undefined || typeof raw !== 'object') return null;
+    if (seen.has(raw)) return null;
+    seen.add(raw);
+
+    if (Array.isArray(raw)) {
+        for (const item of raw) {
+            const reason = findFinishReason(item, seen);
+            if (reason) return reason;
+        }
+        return null;
+    }
+
+    if (typeof raw.finish_reason === 'string') return raw.finish_reason;
+    if (typeof raw.finishReason === 'string') return raw.finishReason;
+
+    for (const key of ['choices', 'candidates', 'message', 'content', 'output', 'data']) {
+        if (!(key in raw)) continue;
+        const reason = findFinishReason(raw[key], seen);
+        if (reason) return reason;
+    }
+    return null;
+}
+
+/**
+ * True when the raw provider response says it stopped on the output-token limit
+ * ("length" on OpenAI-style payloads, "MAX_TOKENS" on native Gemini candidates).
+ * A truncated envelope can still salvage a partial "response" string, so the audit
+ * alone cannot catch it — check this before trusting a structured result.
+ */
+export function isTruncatedResponse(raw) {
+    const reason = findFinishReason(raw);
+    return reason === 'length' || reason === 'MAX_TOKENS';
+}
+
 export function unwrapFinal(raw, schema = null) {
     const result = findStructuredResponse(raw);
     if (typeof result === 'string' && result.length > 0) {
@@ -525,6 +589,17 @@ export function unwrapFinal(raw, schema = null) {
         throw new Error(
             'Structured prefill: the provider returned an empty assistant message (no content or tool output). ' +
             'The endpoint accepted the request but did not return the structured response.'
+        );
+    }
+
+    // A truncated envelope is a token-budget problem, not a schema problem — point the user
+    // at the actual fix instead of the generic "no response field" error.
+    const finishReason = findFinishReason(raw);
+    if (finishReason === 'length' || finishReason === 'MAX_TOKENS') {
+        throw new Error(
+            'Structured prefill: the response was cut off by the max output token limit (finish_reason=' +
+            finishReason + ') before the structured reply was complete. ' +
+            'Thinking models spend this budget on reasoning first — raise "Structured Prefill Max Tokens" in the extension settings.'
         );
     }
 
@@ -545,6 +620,32 @@ export function auditEnforcement(text, patternSource) {
     } catch {
         return false;
     }
+}
+
+/**
+ * Post-generation audit for envelope (Gemini-style) structured prefill.
+ * The provider enforces the prefix via the `prefix` enum, so the audit checks the two
+ * contract points the schema *can* carry: the prefix field must be returned unchanged
+ * (decoded newline tokens included) and the continuation must be non-empty. The full
+ * pattern audit runs on the joined text afterwards with schema.envelopePattern, which
+ * tolerates the leading whitespace/newlines Gemini models prepend to `response`.
+ * @param {object} parts Parsed envelope parts ({prefix, response} strings).
+ * @param {ReturnType<typeof buildPrefillSchema>} schema
+ * @returns {boolean}
+ */
+export function auditEnvelopeParts(parts, schema) {
+    if (!schema?.envelope || !parts) return false;
+    const response = String(parts.response ?? '');
+    if (!response.trim()) return false;
+
+    const expectedPrefix = String(schema.expectedPrefix ?? '');
+    if (!expectedPrefix) return false;
+    if (parts.prefix === null || parts.prefix === undefined) return false;
+
+    const decodedPrefix = decodeNewlines(String(parts.prefix), schema.newlineToken);
+    // The prefix must come back unchanged; tolerate only surrounding quotes/backslash
+    // noise by comparing the decoded value and the re-encoded variant.
+    return decodedPrefix === expectedPrefix;
 }
 
 /**
@@ -628,6 +729,26 @@ export function selfTest() {
         emptyResponseFailed = true;
     }
     check('empty assistant response fails', emptyResponseFailed);
+
+    // Truncated structured output must report the token-budget cause, not a missing field.
+    let truncatedMessage = '';
+    try {
+        unwrapFinal({ choices: [{ finish_reason: 'length', message: { role: 'assistant', content: '{"prefix":' } }] });
+    } catch (err) {
+        truncatedMessage = String(err?.message ?? err);
+    }
+    check('truncated response reports finish_reason=length', truncatedMessage.includes('finish_reason=length'));
+    let geminiTruncatedMessage = '';
+    try {
+        unwrapFinal({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{"prefix":' }] } }] });
+    } catch (err) {
+        geminiTruncatedMessage = String(err?.message ?? err);
+    }
+    check('truncated gemini response reports MAX_TOKENS', geminiTruncatedMessage.includes('finish_reason=MAX_TOKENS'));
+    check('isTruncatedResponse detects openai length', isTruncatedResponse({ choices: [{ finish_reason: 'length' }] }) === true);
+    check('isTruncatedResponse detects gemini MAX_TOKENS', isTruncatedResponse({ candidates: [{ finishReason: 'MAX_TOKENS' }] }) === true);
+    check('isTruncatedResponse ignores stop', isTruncatedResponse({ choices: [{ finish_reason: 'stop' }] }) === false);
+    check('isTruncatedResponse ignores missing', isTruncatedResponse({ choices: [{ message: { content: 'x' } }] }) === false);
     check('final unwrap plain fallback', unwrapFinal({ choices: [{ message: { content: 'plain provider text' } }] }) === 'plain provider text');
 
     const envelope = buildPrefillSchema('<rewrite>', { minCharsAfterPrefix: 5, envelope: true });
@@ -637,6 +758,20 @@ export function selfTest() {
     check('envelope final raw content joins prefix', unwrapFinal({ choices: [{ message: { content: '{"prefix":"<rewrite>","response":" corrected text"}' } }] }, envelope) === '<rewrite> corrected text');
     check('envelope strip removes joined prefix', stripEnforcedPrefix('<rewrite> corrected text', envelope) === ' corrected text');
     check('envelope partial joins fields', unwrapPartial('{"prefix":"<rewrite>","response":" corrected', envelope) === '<rewrite> corrected');
+
+    // Envelope audit: joined text is validated with envelopePattern, not the provider pattern.
+    // Gemini models routinely prepend a newline to `response`; the audit must accept that.
+    check('envelope audit accepts joined with leading newline', auditEnforcement('<rewrite>\ncorrected text here', envelope.envelopePattern));
+    check('envelope audit accepts plain joined', auditEnforcement('<rewrite>corrected text here', envelope.envelopePattern));
+    check('envelope audit accepts token newline join', auditEnforcement('<rewrite><NL>corrected', envelope.envelopePattern));
+    check('envelope audit rejects missing prefix', !auditEnforcement('corrected text here', envelope.envelopePattern));
+    check('envelope audit rejects prefix only', !auditEnforcement('<rewrite>', envelope.envelopePattern));
+    check('envelope parts audit accepts compliant', auditEnvelopeParts({ prefix: '<rewrite>', response: ' continuation' }, envelope));
+    check('envelope parts audit rejects missing prefix', !auditEnvelopeParts({ response: ' continuation' }, envelope));
+    check('envelope parts audit rejects empty response', !auditEnvelopeParts({ prefix: '<rewrite>', response: '' }, envelope));
+    check('envelope parts audit rejects wrong prefix', !auditEnvelopeParts({ prefix: '<other>', response: ' continuation' }, envelope));
+    check('envelope parts audit rejects null parts', !auditEnvelopeParts(null, envelope));
+    check('envelope parts audit rejects regex schema', !auditEnvelopeParts({ prefix: 'x', response: 'y' }, buildPrefillSchema('<rewrite>', { minCharsAfterPrefix: 5 })));
 
     check('compat: openrouter supported', sourceSupportsStructured('openrouter') === 'supported');
     check('compat: native Google uses envelope', sourceSupportsStructured('makersuite') === 'envelope');

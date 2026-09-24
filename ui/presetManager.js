@@ -6,6 +6,7 @@ The load button will not be the button to open a preset management page, offerin
 import { extension_settings, getContext } from "../../../../extensions.js";
 import { saveSettingsDebounced } from "../../../../../script.js";
 import { defaultPresets } from "../settings/defaultPresets.js";
+import { tr, trFormat } from "../util/i18n.js";
 
 export const extensionName = "Recast";
 
@@ -34,7 +35,7 @@ export const presetManager = {
         // Save Button (Overrides current preset silently)
         $("#recast_save_preset").off("click").on("click", () => {
             this.saveActivePreset();
-            toastr.success(`Preset "${extension_settings[extensionName].active_preset}" saved.`);
+            toastr.success(trFormat(`Preset "{name}" saved.`, "recast.pm.saved", { name: extension_settings[extensionName].active_preset }));
         });
 
         // Load Button (Opens Manager Modal)
@@ -160,7 +161,7 @@ export const presetManager = {
             if (!name) return;
 
             if (extension_settings[extensionName].presets.find(p => p.name === name)) {
-                toastr.warning("Preset already exists!");
+                toastr.warning(tr("Preset already exists!", "recast.pm.exists"));
                 return;
             }
 
@@ -173,7 +174,7 @@ export const presetManager = {
 
         $("#recast_pm_restore").on("click", async () => {
             const st = getContext();
-            const confirm = await st.Popup.show.confirm("Restore Default Presets", "If a existing preset is named 'Default Preset' it will be overwritten. Proceed?");
+            const confirm = await st.Popup.show.confirm(tr("Restore Default Presets", "recast.pm.restoreConfirmTitle"), tr("If a existing preset is named 'Default Preset' it will be overwritten. Proceed?", "recast.pm.restoreConfirm"));
             if (!confirm) return;
 
             defaultPresets.forEach(dp => {
@@ -188,7 +189,7 @@ export const presetManager = {
             if (refreshMacrosFn) refreshMacrosFn();
             saveSettingsDebounced();
             this.renderManagerList();
-            toastr.success("Default presets restored.");
+            toastr.success(tr("Default presets restored.", "recast.pm.restored"));
         });
 
         // Setup sortable list for rearrange
@@ -203,7 +204,7 @@ export const presetManager = {
         $("#recast_pm_list").on("click", ".rc-pm-delete", async (e) => {
             const name = $(e.currentTarget).closest(".rc-pm-item").data("name");
             const st = getContext();
-            const confirm = await st.Popup.show.confirm("Delete Preset", `Are you sure you want to delete "${name}"?`);
+            const confirm = await st.Popup.show.confirm(tr("Delete Preset", "recast.pm.deleteConfirmTitle"), trFormat(`Are you sure you want to delete "{name}"?`, "recast.pm.deleteConfirm", { name }));
             if (!confirm) return;
 
             extension_settings[extensionName].presets = extension_settings[extensionName].presets.filter(p => p.name !== name);
@@ -219,11 +220,11 @@ export const presetManager = {
             const item = $(e.currentTarget).closest(".rc-pm-item");
             const oldName = item.data("name");
             const st = getContext();
-            const newName = await st.Popup.show.input(`Rename "${oldName}":`, "", oldName);
+            const newName = await st.Popup.show.input(trFormat(`Rename "{name}":`, "recast.pm.renameTitle", { name: oldName }), "", oldName);
             
             if (!newName || newName === oldName) return;
             if (extension_settings[extensionName].presets.find(p => p.name === newName)) {
-                toastr.warning("A preset with this name already exists.");
+                toastr.warning(tr("A preset with this name already exists.", "recast.pm.alreadyExists"));
                 return;
             }
 

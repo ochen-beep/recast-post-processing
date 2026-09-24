@@ -1,6 +1,7 @@
 import { getContext, extension_settings } from "../../../../extensions.js";
 import { extensionName, runPipeline, saveSettings } from "../index.js";
 import { presetManager } from "../ui/presetManager.js";
+import { tr, trFormat } from "./i18n.js";
 
 /* Commands:
 /rc-run mesId (If no mes Id runs on last message)
@@ -23,7 +24,7 @@ export function initSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'rc-run',
         aliases: ['recast-run'],
-        helpString: 'Run the Recast pipeline on a specific message. If no message ID is provided, runs on the last message.',
+        helpString: tr('Run the Recast pipeline on a specific message. If no message ID is provided, runs on the last message.', 'recast.slash.rcRunHelp'),
         callback: async (args, mesId) => {
             const st = getContext();
             let targetId = mesId;
@@ -35,13 +36,13 @@ export function initSlashCommands() {
             }
             
             if (isNaN(targetId) || targetId < 0 || targetId >= st.chat.length) {
-                toastr.warning("Invalid message ID.");
+                toastr.warning(tr("Invalid message ID.", "recast.toast.invalidMessageId"));
                 return "";
             }
             
             const msg = st.chat[targetId];
             if (!msg || msg.is_user) {
-                toastr.warning("Recast can only process AI messages.");
+                toastr.warning(tr("Recast can only process AI messages.", "recast.toast.canOnlyProcessAi"));
                 return "";
             }
             
@@ -50,7 +51,7 @@ export function initSlashCommands() {
         },
         unnamedArgumentList: [
             SlashCommandArgument.fromProps({
-                description: 'Message ID to process',
+                description: tr('Message ID to process', 'recast.slash.mesIdDesc'),
                 isRequired: false,
                 typeList: [ARGUMENT_TYPE.NUMBER],
             }),
@@ -60,12 +61,12 @@ export function initSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'rc-runbulk',
         aliases: ['recast-runbulk'],
-        helpString: 'Run the Recast pipeline on a range of messages (e.g. 5-10).',
+        helpString: tr('Run the Recast pipeline on a range of messages (e.g. 5-10).', 'recast.slash.rcRunBulkHelp'),
         callback: async (args, range, waitTime) => {
             const st = getContext();
             
             if (!range || typeof range !== "string" || !range.includes("-")) {
-                toastr.warning("Please provide a valid range (e.g., 5-10).");
+                toastr.warning(tr("Please provide a valid range (e.g., 5-10).", "recast.toast.invalidRange"));
                 return "";
             }
             
@@ -74,7 +75,7 @@ export function initSlashCommands() {
             let toId = parseInt(parts[1], 10);
             
             if (isNaN(fromId) || isNaN(toId)) {
-                toastr.warning("Invalid range format.");
+                toastr.warning(tr("Invalid range format.", "recast.toast.invalidRangeFormat"));
                 return "";
             }
             
@@ -120,12 +121,12 @@ export function initSlashCommands() {
         },
         unnamedArgumentList: [
             SlashCommandArgument.fromProps({
-                description: 'Range of messages (e.g., 5-10)',
+                description: tr('Range of messages (e.g., 5-10)', 'recast.slash.rangeDesc'),
                 isRequired: true,
                 typeList: [ARGUMENT_TYPE.STRING],
             }),
             SlashCommandArgument.fromProps({
-                description: 'Wait time between requests in seconds (default: 1)',
+                description: tr('Wait time between requests in seconds (default: 1)', 'recast.slash.waitDesc'),
                 isRequired: false,
                 typeList: [ARGUMENT_TYPE.NUMBER],
             }),
@@ -135,7 +136,7 @@ export function initSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'rc-toggle',
         aliases: ['recast-toggle'],
-        helpString: 'Toggle the Recast extension on or off.',
+        helpString: tr('Toggle the Recast extension on or off.', 'recast.slash.rcToggleHelp'),
         callback: (args, state) => {
             const settings = extension_settings[extensionName];
             if (state === "" || state === undefined || state === null) {
@@ -147,12 +148,12 @@ export function initSlashCommands() {
             $("#recast_enabled").prop("checked", settings.enabled);
             saveSettings();
             
-            toastr.info(`Recast extension is now ${settings.enabled ? 'enabled' : 'disabled'}.`);
+            toastr.info(settings.enabled ? tr('Recast extension is now enabled.', 'recast.toast.extensionEnabled') : tr('Recast extension is now disabled.', 'recast.toast.extensionDisabled'));
             return "";
         },
         unnamedArgumentList: [
             SlashCommandArgument.fromProps({
-                description: 'Boolean value to set the state (true/false)',
+                description: tr('Boolean value to set the state (true/false)', 'recast.slash.stateDesc'),
                 isRequired: false,
                 typeList: [ARGUMENT_TYPE.BOOLEAN],
             }),
@@ -162,7 +163,7 @@ export function initSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'rc-difftoggle',
         aliases: ['recast-difftoggle'],
-        helpString: 'Toggle the Recast diff viewer setting on or off (replace_inline).',
+        helpString: tr('Toggle the Recast diff viewer setting on or off (replace_inline).', 'recast.slash.rcDifftoggleHelp'),
         callback: (args, state) => {
             const settings = extension_settings[extensionName];
             let targetState;
@@ -177,12 +178,12 @@ export function initSlashCommands() {
             $("#recast_replace_inline").prop("checked", settings.replace_inline);
             saveSettings();
             
-            toastr.info(`Recast inline replacement is now ${settings.replace_inline ? 'enabled (no diff)' : 'disabled (diff viewer)'}.`);
+            toastr.info(settings.replace_inline ? tr('Recast inline replacement is now enabled (no diff).', 'recast.toast.inlineEnabled') : tr('Recast inline replacement is now disabled (diff viewer).', 'recast.toast.inlineDisabled'));
             return "";
         },
         unnamedArgumentList: [
             SlashCommandArgument.fromProps({
-                description: 'Boolean value to set replace_inline (true/false)',
+                description: tr('Boolean value to set replace_inline (true/false)', 'recast.slash.replaceInlineDesc'),
                 isRequired: false,
                 typeList: [ARGUMENT_TYPE.BOOLEAN],
             }),
@@ -192,7 +193,7 @@ export function initSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'rc-customrun',
         aliases: ['recast-customrun'],
-        helpString: 'Run a custom set of passes on a message. (e.g., /rc-customrun mesId=5 passes={1, 3})',
+        helpString: tr('Run a custom set of passes on a message. (e.g., /rc-customrun mesId=5 passes={1, 3})', 'recast.slash.rcCustomrunHelp'),
         callback: async (args) => {
             const st = getContext();
             
@@ -204,19 +205,19 @@ export function initSlashCommands() {
             }
             
             if (isNaN(targetId) || targetId < 0 || targetId >= st.chat.length) {
-                toastr.warning("Invalid message ID.");
+                toastr.warning(tr("Invalid message ID.", "recast.toast.invalidMessageId"));
                 return "";
             }
             
             const msg = st.chat[targetId];
             if (!msg || msg.is_user) {
-                toastr.warning("Recast can only process AI messages.");
+                toastr.warning(tr("Recast can only process AI messages.", "recast.toast.canOnlyProcessAi"));
                 return "";
             }
             
             let passesStr = args.passes;
             if (!passesStr) {
-                toastr.warning("No passes specified. Provide passes={1, 2, 3}");
+                toastr.warning(tr("No passes specified. Provide passes={1, 2, 3}", "recast.toast.noPassesSpecified"));
                 return "";
             }
             
@@ -225,7 +226,7 @@ export function initSlashCommands() {
             const passIndexesToRun = passesStr.split(',').map(s => parseInt(s.trim(), 10) - 1).filter(n => !isNaN(n));
             
             if (passIndexesToRun.length === 0) {
-                toastr.warning("Invalid passes format.");
+                toastr.warning(tr("Invalid passes format.", "recast.toast.invalidPassesFormat"));
                 return "";
             }
             
@@ -244,7 +245,7 @@ export function initSlashCommands() {
                 .filter((p, idx) => passIndexesToRun.includes(idx));
 
             if (selectedPasses.length === 0) {
-                toastr.warning("No passes matched the provided indices.");
+                toastr.warning(tr("No passes matched the provided indices.", "recast.toast.noPassesMatched"));
                 return "";
             }
 
@@ -255,13 +256,13 @@ export function initSlashCommands() {
         namedArgumentList: [
             SlashCommandNamedArgument.fromProps({
                 name: 'mesId',
-                description: 'Message ID to process',
+                description: tr('Message ID to process', 'recast.slash.mesIdDesc'),
                 isRequired: false,
                 typeList: [ARGUMENT_TYPE.NUMBER],
             }),
             SlashCommandNamedArgument.fromProps({
                 name: 'passes',
-                description: 'List of pass indices to run, 1-based (e.g., {1, 3})',
+                description: tr('List of pass indices to run, 1-based (e.g., {1, 3})', 'recast.slash.passesDesc'),
                 isRequired: true,
                 typeList: [ARGUMENT_TYPE.STRING],
             }),
@@ -271,18 +272,18 @@ export function initSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'rc-profile',
         aliases: ['recast-profile'],
-        helpString: 'Switches current profile or returns the name of the current profile if nothing is passed.',
+        helpString: tr('Switches current profile or returns the name of the current profile if nothing is passed.', 'recast.slash.rcProfileHelp'),
         callback: (args, profileName) => {
             const settings = extension_settings[extensionName];
             
             if (profileName === "" || profileName === undefined || profileName === null) {
-                toastr.info(`Current Recast profile: ${settings.active_preset}`);
+                toastr.info(trFormat(`Current Recast profile: {name}`, "recast.toast.currentPreset", { name: settings.active_preset }));
                 return settings.active_preset;
             }
             
             const profileExists = settings.presets.some(p => p.name === profileName);
             if (!profileExists) {
-                toastr.warning(`Profile "${profileName}" not found.`);
+                toastr.warning(trFormat(`Profile "{name}" not found.`, "recast.toast.presetNotFound", { name: profileName }));
                 return "";
             }
             
@@ -293,7 +294,7 @@ export function initSlashCommands() {
             presetManager.loadActivePreset();
             saveSettings();
             
-            toastr.info(`Recast profile switched to: ${profileName}`);
+            toastr.info(trFormat(`Recast profile switched to: {name}`, "recast.toast.presetSwitched", { name: profileName }));
             return profileName;
         },
         unnamedArgumentList: [

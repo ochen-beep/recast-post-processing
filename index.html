@@ -2,111 +2,115 @@
     <div class="inline-drawer">
         <div class="inline-drawer-toggle inline-drawer-header">
             <div class="flex-container alignitemscenter justifycenter margin0 flex1">
-                <b id="recast_title" title="Recast Post-Processing">Recast | ST Post-Processing</b>
+                <b id="recast_title" title="Recast Post-Processing" data-i18n="[title]recast.titleTooltip;recast.title">Recast | ST Post-Processing</b>
             </div>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
-        
+
         <div class="inline-drawer-content">
             <div class="recast_settings_content">
                 <hr>
 
                 <div class="flex-container justifyspacebetween alignitemscenter">
-                    <button id="recast_run_pipeline" class="menu_button flex1" title="Run pipeline on the latest AI message"><span>Run Pipeline</span></button>
+                    <button id="recast_run_pipeline" class="menu_button flex1" title="Run pipeline on the latest AI message" data-i18n="[title]recast.btn.runPipelineTitle"><span data-i18n="recast.btn.runPipeline">Run Pipeline</span></button>
                 </div>
 
                 <hr>
 
-                <h4 class="textAlignCenter">Global Settings</h4>
+                <h4 class="textAlignCenter" data-i18n="recast.section.global">Global Settings</h4>
                 
-                <label class="checkbox_label" title="Enable the entire Recast pipeline">
+                <label class="checkbox_label" title="Enable the entire Recast pipeline" data-i18n="[title]recast.settings.enableTitle">
                     <input type="checkbox" id="recast_enabled" />
-                    <span>Enable Extension</span>
+                    <span data-i18n="recast.settings.enable">Enable Extension</span>
                 </label>
-                <label class="checkbox_label" title="Automatically run on every new AI generation">
+                <label class="checkbox_label" title="Automatically run on every new AI generation" data-i18n="[title]recast.settings.autorunTitle">
                     <input type="checkbox" id="recast_autorun" />
-                    <span>Auto-run on generation</span>
+                    <span data-i18n="recast.settings.autorun">Auto-run on generation</span>
                 </label>
-                <label class="checkbox_label" title="Replace message text immediately, skipping the diff review">
+                <label class="checkbox_label" title="Replace message text immediately, skipping the diff review" data-i18n="[title]recast.settings.replaceInlineTitle">
                     <input type="checkbox" id="recast_replace_inline" />
-                    <span>Skip Diff View</span>
+                    <span data-i18n="recast.settings.replaceInline">Skip Diff View</span>
                 </label>
-                <label class="checkbox_label" title="Hide the message text in chat until all passes are complete">
+                <label class="checkbox_label" title="Hide the message text in chat until all passes are complete" data-i18n="[title]recast.settings.hideUntilLastTitle">
                     <input type="checkbox" id="recast_hide_until_last" />
-                    <span>Hide until last pass</span>
+                    <span data-i18n="recast.settings.hideUntilLast">Hide until last pass</span>
                 </label>
-                <label class="checkbox_label" title="Disable the editable section on diff">
+                <label class="checkbox_label" title="Disable the editable section on diff" data-i18n="[title]recast.settings.disableEditableDiffTitle">
                     <input type="checkbox" id="recast_disable_editable_diff" />
-                    <span>Disable Editable Diff</span>
+                    <span data-i18n="recast.settings.disableEditableDiff">Disable Editable Diff</span>
                 </label>
 
                 <div class="inline-drawer">
                     <div class="inline-drawer-toggle inline-drawer-header">
                         <div class="flex-container alignitemscenter justifycenter margin0 flex1">
-                            <b>Advanced Settings</b>
+                            <b data-i18n="recast.section.advanced">Advanced Settings</b>
                         </div>
                         <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
                     </div>
                     <div class="inline-drawer-content">
-                        <label class="checkbox_label" title="Inject the post-processed text back into the context for future messages">
+                        <label class="checkbox_label" title="Inject the post-processed text back into the context for future messages" data-i18n="[title]recast.settings.injectTitle">
                             <input type="checkbox" id="recast_inject" />
-                            <span>Inject output back to context</span>
+                            <span data-i18n="recast.settings.inject">Inject output back to context</span>
                         </label>
-                        <label class="checkbox_label" title="Stream the pipeline text generation inline">
+                        <label class="checkbox_label" title="Stream the pipeline text generation inline" data-i18n="[title]recast.settings.streamTitle">
                             <input type="checkbox" id="recast_stream_pipeline" />
-                            <span>Stream Pipeline Output</span>
+                            <span data-i18n="recast.settings.stream">Stream Pipeline Output</span>
                         </label>
-                        <label class="checkbox_label" title="Print verbose logs to console for debugging">
+                        <label class="checkbox_label" title="Print verbose logs to console for debugging" data-i18n="[title]recast.settings.debugTitle">
                             <input type="checkbox" id="recast_debug_mode" />
-                            <span>Debug Mode</span>
+                            <span data-i18n="recast.settings.debug">Debug Mode</span>
                         </label>
-                        <label class="checkbox_label" title="Apply SillyTavern Regex scripts to the text each pass transforms and to the pipeline result (assistant-output scripts that allow depth 0 or have no depth limit)">
+                        <label class="checkbox_label" title="Apply SillyTavern Regex scripts to the text each pass transforms and to the pipeline result (assistant-output scripts that allow depth 0 or have no depth limit)" data-i18n="[title]recast.settings.regexOnOutputTitle">
                             <input type="checkbox" id="recast_regex_on_output" />
-                            <span>Apply regex to pass input &amp; output</span>
+                            <span data-i18n="recast.settings.regexOnOutput">Apply regex to pass input &amp; output</span>
                         </label>
-                        <label class="checkbox_label" title="Apply SillyTavern Regex scripts to every context message individually, honoring each script's depth limits and user/assistant placement">
+                        <label class="checkbox_label" title="Apply SillyTavern Regex scripts to every context message individually, honoring each script's depth limits and user/assistant placement" data-i18n="[title]recast.settings.regexOnContextTitle">
                             <input type="checkbox" id="recast_regex_on_context" />
-                            <span>Apply regex to context messages</span>
+                            <span data-i18n="recast.settings.regexOnContext">Apply regex to context messages</span>
                         </label>
-                        <label class="checkbox_label" title="Enable this if you are having API issues with passes">
+                        <label class="checkbox_label" title="Enable this if you are having API issues with passes" data-i18n="[title]recast.settings.legacyApiTitle">
                             <input type="checkbox" id="recast_legacy_api" />
-                            <span>Legacy Connection Profile</span>
+                            <span data-i18n="recast.settings.legacyApi">Legacy Connection Profile</span>
                         </label>
-                        <label class="checkbox_label" title="Enable compatibility with extensions like Stepped Thinking">
+                        <label class="checkbox_label" title="Enable compatibility with extensions like Stepped Thinking" data-i18n="[title]recast.settings.compatibilityTitle">
                             <input type="checkbox" id="recast_compatibility" />
-                            <span>Compatibility Mode</span>
+                            <span data-i18n="recast.settings.compatibility">Compatibility Mode</span>
                         </label>
-                        <label class="checkbox_label" title="Send scene context as distinct role messages instead of a text block">
+                        <label class="checkbox_label" title="Send scene context as distinct role messages instead of a text block" data-i18n="[title]recast.settings.sceneAsRolesTitle">
                             <input type="checkbox" id="recast_scene_context_as_roles" />
-                            <span>Scene Context as Roles</span>
+                            <span data-i18n="recast.settings.sceneAsRoles">Scene Context as Roles</span>
                         </label>
-                        <div class="flex-container alignitemscenter" style="margin-top: 8px;" title="Skip the pipeline if the message has fewer characters than this value (0 = disabled)">
-                            <span style="min-width: 160px;">Min. Characters (0 = off):</span>
+                        <div class="flex-container alignitemscenter" style="margin-top: 8px;" title="Skip the pipeline if the message has fewer characters than this value (0 = disabled)" data-i18n="[title]recast.settings.minCharsTitle">
+                            <span style="min-width: 160px;" data-i18n="recast.settings.minChars">Min. Characters (0 = off):</span>
                             <input type="number" id="recast_min_chars" class="text_pole flex1" value="0" min="0" step="1" />
+                        </div>
+                        <div class="flex-container alignitemscenter" style="margin-top: 8px;" title="Output token cap for structured-prefill requests. 0 = no cap sent, the provider applies its own (large) default — recommended, because thinking models spend tokens on reasoning before the reply. Set a value only if structured replies get cut off (finish_reason=length) without one." data-i18n="[title]recast.settings.structuredMaxTokensTitle">
+                            <span style="min-width: 160px;" data-i18n="recast.settings.structuredMaxTokens">Structured Prefill Max Tokens:</span>
+                            <input type="number" id="recast_structured_max_tokens" class="text_pole flex1" value="0" min="0" step="256" />
                         </div>
                     </div>
                 </div>
 
                 <hr>
 
-                <h4 class="textAlignCenter">Presets</h4>
+                <h4 class="textAlignCenter" data-i18n="recast.section.presets">Presets</h4>
                 <div class="flex-container justifyspacebetween alignitemscenter">
-                    <select id="recast_preset_select" class="flex1 text_pole" title="Select an active preset"></select>
-                    <button id="recast_save_preset" class="menu_button fa-solid fa-save interactable" title="Save to current preset" tabindex="0"></button>
-                    <button id="recast_load_preset" class="menu_button fa-solid fa-layer-group interactable" title="Manage Presets" tabindex="0"></button>
+                    <select id="recast_preset_select" class="flex1 text_pole" title="Select an active preset" data-i18n="[title]recast.pm.selectTitle"></select>
+                    <button id="recast_save_preset" class="menu_button fa-solid fa-save interactable" title="Save to current preset" tabindex="0" data-i18n="[title]recast.btn.savePresetTitle"></button>
+                    <button id="recast_load_preset" class="menu_button fa-solid fa-layer-group interactable" title="Manage Presets" tabindex="0" data-i18n="[title]recast.btn.managePresets"></button>
                 </div>
 
                 <hr>
 
-                <h4 class="textAlignCenter" style="margin-bottom: 2px;">Passes (Runs Top to Bottom)</h4>
-                <div class="textAlignCenter" style="font-size: 0.8em; opacity: 0.7; margin-bottom: 10px;">(Each one is a different API call)</div>
+                <h4 class="textAlignCenter" style="margin-bottom: 2px;" data-i18n="recast.section.passes">Passes (Runs Top to Bottom)</h4>
+                <div class="textAlignCenter" style="font-size: 0.8em; opacity: 0.7; margin-bottom: 10px;" data-i18n="recast.section.passesHint">(Each one is a different API call)</div>
                 
                 <div id="recast_pass_list">
                     <!-- Passes will be rendered here -->
                 </div>
                 
                 <div class="flex-container justifyspacebetween alignitemscenter" style="margin-top: 10px;">
-                    <button id="recast_add_pass" class="menu_button flex1 fa-solid fa-plus" title="Add a new pass"><span>Add Pass</span></button>
+                    <button id="recast_add_pass" class="menu_button flex1 fa-solid fa-plus" title="Add a new pass" data-i18n="[title]recast.btn.addPassTitle"><span data-i18n="recast.btn.addPass">Add Pass</span></button>
                 </div>
 
                 <hr>
@@ -119,10 +123,10 @@
 <!-- Processing Progress Bar -->
 <div id="recast_progress_bar" style="display:none;">
     <div style="display: flex; align-items: center; margin-bottom: 8px; position: relative;">
-        <div style="font-weight: bold; width: 100%; text-align: center;">→ Recast Pipeline</div>
-        <button id="recast_stop_pipeline" class="menu_button red_button" title="Stop Pipeline" style="padding: 2px 6px; font-size: 0.8em; position: absolute; right: 0;"><i class="fa-solid fa-stop"></i></button>
+        <div style="font-weight: bold; width: 100%; text-align: center;" data-i18n="recast.progress.title">→ Recast Pipeline</div>
+        <button id="recast_stop_pipeline" class="menu_button red_button" title="Stop Pipeline" style="padding: 2px 6px; font-size: 0.8em; position: absolute; right: 0;" data-i18n="[title]recast.progress.stopTitle"><i class="fa-solid fa-stop"></i></button>
     </div>
-    <div id="recast_progress_text" style="margin-bottom: 8px; font-size: 0.9em; opacity: 0.8;">Initializing...</div>
+    <div id="recast_progress_text" style="margin-bottom: 8px; font-size: 0.9em; opacity: 0.8;" data-i18n="recast.progress.initializing">Initializing...</div>
     <div style="width: 100%; background: rgba(0,0,0,0.3); border-radius: 10px; height: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
         <div id="recast_progress_fill" style="width: 0%; border-radius: 10px;"></div>
     </div>
@@ -134,19 +138,19 @@
 <!-- Diff Viewer Modal -->
 <div id="recast_diff_modal" style="display:none;">
     <div class="rc-diff-header">
-        <span class="rc-diff-title"><i class="fa-solid fa-wand-magic-sparkles"></i> Recast — Review Changes</span>
-        <button id="recast_diff_close" class="rc-diff-close-btn" title="Close without accepting"><i class="fa-solid fa-xmark"></i></button>
+        <span class="rc-diff-title"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="recast.diff.title">Recast — Review Changes</span></span>
+        <button id="recast_diff_close" class="rc-diff-close-btn" title="Close without accepting" data-i18n="[title]recast.diff.closeTitle"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="rc-diff-body">
         <div class="rc-diff-panel">
-            <div class="rc-diff-panel-header rc-diff-original-header"><i class="fa-solid fa-file-lines"></i> <span class="rc-diff-panel-label">Original</span></div>
+            <div class="rc-diff-panel-header rc-diff-original-header"><i class="fa-solid fa-file-lines"></i> <span class="rc-diff-panel-label" data-i18n="recast.diff.original">Original</span></div>
             <div id="recast_diff_original_view" class="rc-diff-content"></div>
         </div>
         <div class="rc-diff-divider"></div>
         <div class="rc-diff-panel">
             <div class="rc-diff-panel-header rc-diff-transformed-header">
-                <i class="fa-solid fa-wand-sparkles"></i> <span class="rc-diff-panel-label">Transformed</span>
-                <span class="rc-diff-edit-hint">(editable)</span>
+                <i class="fa-solid fa-wand-sparkles"></i> <span class="rc-diff-panel-label" data-i18n="recast.diff.transformed">Transformed</span>
+                <span class="rc-diff-edit-hint" data-i18n="recast.diff.editable">(editable)</span>
             </div>
             <div id="recast_diff_transformed_view" class="rc-diff-content rc-diff-transformed-content"></div>
             <textarea id="recast_diff_transformed" class="rc-diff-textarea text_pole"></textarea>
@@ -155,29 +159,29 @@
     <!-- Step Navigation -->
     <div id="recast_diff_steps" class="rc-diff-steps" style="display:none;">
         <div class="rc-diff-step-nav">
-            <button id="recast_diff_prev" class="rc-diff-nav-arrow" title="Previous comparison"><i class="fa-solid fa-chevron-left"></i></button>
+            <button id="recast_diff_prev" class="rc-diff-nav-arrow" title="Previous comparison" data-i18n="[title]recast.diff.prevTitle"><i class="fa-solid fa-chevron-left"></i></button>
             <div id="recast_diff_dots" class="rc-diff-dots"></div>
-            <button id="recast_diff_next" class="rc-diff-nav-arrow" title="Next comparison"><i class="fa-solid fa-chevron-right"></i></button>
+            <button id="recast_diff_next" class="rc-diff-nav-arrow" title="Next comparison" data-i18n="[title]recast.diff.nextTitle"><i class="fa-solid fa-chevron-right"></i></button>
         </div>
-        <div id="recast_diff_step_label" class="rc-diff-step-label">Full Diff</div>
+        <div id="recast_diff_step_label" class="rc-diff-step-label" data-i18n="recast.diff.fullDiff">Full Diff</div>
     </div>
     <div class="rc-diff-footer">
-        <button id="recast_diff_reject" class="menu_button red_button rc-diff-btn"><i class="fa-solid fa-xmark"></i> Reject</button>
-        <button id="recast_diff_retry" class="menu_button rc-diff-btn rc-diff-retry-btn" title="Re-run the same passes from the original text (hold / right-click: pick a retry scope)"><i class="fa-solid fa-rotate-right"></i> Retry</button>
-        <button id="recast_diff_accept" class="menu_button rc-diff-btn rc-diff-accept-btn"><i class="fa-solid fa-check"></i> Accept</button>
+        <button id="recast_diff_reject" class="menu_button red_button rc-diff-btn"><i class="fa-solid fa-xmark"></i> <span data-i18n="recast.diff.reject">Reject</span></button>
+        <button id="recast_diff_retry" class="menu_button rc-diff-btn rc-diff-retry-btn" title="Re-run the same passes from the original text (hold / right-click: pick a retry scope)" data-i18n="[title]recast.diff.retryTitle"><i class="fa-solid fa-rotate-right"></i> <span data-i18n="recast.diff.retry">Retry</span></button>
+        <button id="recast_diff_accept" class="menu_button rc-diff-btn rc-diff-accept-btn"><i class="fa-solid fa-check"></i> <span data-i18n="recast.diff.accept">Accept</span></button>
     </div>
 </div>
 
 <!-- Preset Manager Modal -->
 <div id="recast_preset_manager_modal" style="display:none;">
     <div class="rc-diff-header rc-pm-header">
-        <span class="rc-diff-title"><i class="fa-solid fa-layer-group"></i> Manage Presets</span>
-        <button id="recast_preset_manager_close" class="rc-diff-close-btn" title="Close"><i class="fa-solid fa-xmark"></i></button>
+        <span class="rc-diff-title"><i class="fa-solid fa-layer-group"></i> <span data-i18n="recast.pm.title">Manage Presets</span></span>
+        <button id="recast_preset_manager_close" class="rc-diff-close-btn" title="Close" data-i18n="[title]recast.pm.closeTitle"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="rc-pm-body">
         <div class="flex-container justifyspacebetween alignitemscenter" style="gap: 8px;">
-            <button id="recast_pm_add" class="menu_button flex1 fa-solid fa-plus" title="Create New Preset"><span>New Preset</span></button>
-            <button id="recast_pm_restore" class="menu_button flex1 fa-solid fa-clock-rotate-left" title="Restore Defaults"><span>Defaults</span></button>
+            <button id="recast_pm_add" class="menu_button flex1 fa-solid fa-plus" title="Create New Preset" data-i18n="[title]recast.pm.newPresetTitle"><span data-i18n="recast.pm.newPreset">New Preset</span></button>
+            <button id="recast_pm_restore" class="menu_button flex1 fa-solid fa-clock-rotate-left" title="Restore Defaults" data-i18n="[title]recast.pm.defaultsTitle"><span data-i18n="recast.pm.defaults">Defaults</span></button>
         </div>
         <hr style="margin: 4px 0;">
         <div id="recast_pm_list" class="rc-pm-list">
@@ -192,75 +196,75 @@
         <div class="recast-pass-header flex-container justifyspacebetween alignitemscenter" style="cursor: grab;">
             <div class="flex-container alignitemscenter flex1">
                 <i class="fa-solid fa-grip-vertical" style="margin-right: 10px; opacity: 0.5;"></i>
-                <input type="checkbox" class="pass-enabled" checked title="Enable/Disable pass" />
-                <input type="text" class="pass-name text_pole flex1" placeholder="Pass Name" style="margin-left: 5px;" />
+                <input type="checkbox" class="pass-enabled" checked title="Enable/Disable pass" data-i18n="[title]recast.pass.enableTitle" />
+                <input type="text" class="pass-name text_pole flex1" placeholder="Pass Name" style="margin-left: 5px;" data-i18n="[placeholder]recast.pass.namePlaceholder" />
             </div>
             <div class="recast-pass-actions">
-                <button class="menu_button pass-toggle-details fa-solid fa-chevron-down" title="Toggle Details"></button>
+                <button class="menu_button pass-toggle-details fa-solid fa-chevron-down" title="Toggle Details" data-i18n="[title]recast.pass.toggleDetails"></button>
                 <div style="position: relative; display: inline-block;">
-                    <button class="menu_button pass-menu-btn fa-solid fa-ellipsis-vertical" title="Pass Options"></button>
+                    <button class="menu_button pass-menu-btn fa-solid fa-ellipsis-vertical" title="Pass Options" data-i18n="[title]recast.pass.options"></button>
                     <div class="pass-menu-dropdown" style="display: none; position: absolute; right: 0; top: 100%; background: var(--SmartThemeBlurTintColor, #2a2a2a); border: 1px solid var(--SmartThemeBorderColor, #555); border-radius: 5px; padding: 8px 10px; z-index: 200; min-width: 170px; box-shadow: 0 4px 8px rgba(0,0,0,0.4); white-space: nowrap;">
-                        <label class="checkbox_label" title="Inject active World Info entries into this pass's system prompt">
+                        <label class="checkbox_label" title="Inject active World Info entries into this pass's system prompt" data-i18n="[title]recast.pass.injectWITitle">
                             <input type="checkbox" class="pass-inject-world-info" />
-                            <span>Inject World Info</span>
+                            <span data-i18n="recast.pass.injectWI">Inject World Info</span>
                         </label>
-                        <label class="checkbox_label" title="Replace {{outlet:name}} placeholders in the prompt with matching WI outlet entries">
+                        <label class="checkbox_label" title="Replace {{outlet:name}} placeholders in the prompt with matching WI outlet entries" data-i18n="[title]recast.pass.wiOutletsTitle">
                             <input type="checkbox" class="pass-inject-wi-outlets" />
-                            <span>WI Outlets</span>
+                            <span data-i18n="recast.pass.wiOutlets">WI Outlets</span>
                         </label>
-                        <label class="checkbox_label" title="Include the character card in this pass's context">
+                        <label class="checkbox_label" title="Include the character card in this pass's context" data-i18n="[title]recast.pass.includeCharCardTitle">
                             <input type="checkbox" class="pass-include-char-card" />
-                            <span>Include Character Card</span>
+                            <span data-i18n="recast.pass.includeCharCard">Include Character Card</span>
                         </label>
-                        <label class="checkbox_label" title="Include recent scene context messages in this pass's context">
+                        <label class="checkbox_label" title="Include recent scene context messages in this pass's context" data-i18n="[title]recast.pass.includeSceneTitle">
                             <input type="checkbox" class="pass-include-scene-context" />
-                            <span>Include Scene Context</span>
+                            <span data-i18n="recast.pass.includeScene">Include Scene Context</span>
                         </label>
                     </div>
                 </div>
-                <button class="menu_button pass-remove fa-solid fa-trash red_button" title="Remove Pass"></button>
+                <button class="menu_button pass-remove fa-solid fa-trash red_button" title="Remove Pass" data-i18n="[title]recast.pass.removeTitle"></button>
             </div>
         </div>
         <div class="recast-pass-details" style="display: none; margin-top: 10px;">
             <div class="flex-container alignitemscenter" style="margin-bottom: 5px;">
-                <span style="min-width: 120px;" title="Which connection profile should this pass use?">Connection:</span>
+                <span style="min-width: 120px;" title="Which connection profile should this pass use?" data-i18n="[title]recast.pass.connectionTitle;recast.pass.connection">Connection:</span>
                 <select class="pass-connection text_pole flex1"></select>
             </div>
             <div class="pass-structured-compat-warning recast-structured-hidden"></div>
 
             <div class="flex-container alignitemscenter" style="margin-bottom: 5px;">
-                <span style="min-width: 120px;" title="Messages to include">Context Length:</span>
+                <span style="min-width: 120px;" title="Messages to include" data-i18n="[title]recast.pass.contextLengthTitle;recast.pass.contextLength">Context Length:</span>
                 <input type="number" class="pass-context-length text_pole flex1" value="3" min="0" />
             </div>
             
             <div style="margin-bottom: 5px;">
-                <span>Prompt:</span>
+                <span data-i18n="recast.pass.prompt">Prompt:</span>
                 <textarea class="pass-prompt text_pole" rows="4" style="width: 100%; resize: vertical; margin-top: 5px;"></textarea>
             </div>
             <div style="margin-bottom: 5px;">
                 <div class="flex-container alignitemscenter justifyspacebetween">
-                    <span>Prefill:</span>
+                    <span data-i18n="recast.pass.prefill">Prefill:</span>
                     <span class="flex-container alignitemscenter" style="gap: 5px;">
-                        <select class="pass-prefill-mode text_pole" title="Message: inject the prefill as a prompt message (classic). Structured: enforce it via JSON Schema structured outputs — the model must generate the prefill itself to satisfy the schema.">
-                            <option value="message">Message</option>
-                            <option value="structured">Structured</option>
+                        <select class="pass-prefill-mode text_pole" title="Message: inject the prefill as a prompt message (classic). Structured: enforce it via JSON Schema structured outputs — the model must generate the prefill itself to satisfy the schema." data-i18n="[title]recast.pass.prefillModeTitle">
+                            <option value="message" data-i18n="recast.pass.modeMessage">Message</option>
+                            <option value="structured" data-i18n="recast.pass.modeStructured">Structured</option>
                         </select>
-                        <select class="pass-prefill-role text_pole" title="Role to inject this message as">
-                            <option value="assistant">Assistant</option>
-                            <option value="user">User</option>
-                            <option value="system">System</option>
+                        <select class="pass-prefill-role text_pole" title="Role to inject this message as" data-i18n="[title]recast.pass.prefillRoleTitle">
+                            <option value="assistant" data-i18n="recast.pass.roleAssistant">Assistant</option>
+                            <option value="user" data-i18n="recast.pass.roleUser">User</option>
+                            <option value="system" data-i18n="recast.pass.roleSystem">System</option>
                         </select>
                     </span>
                 </div>
-                <textarea class="pass-prefill text_pole" rows="2" style="width: 100%; resize: vertical; margin-top: 5px;" placeholder="Optional prefill..."></textarea>
+                <textarea class="pass-prefill text_pole" rows="2" style="width: 100%; resize: vertical; margin-top: 5px;" placeholder="Optional prefill..." data-i18n="[placeholder]recast.pass.prefillPlaceholder"></textarea>
                 <div class="pass-structured-options recast-structured-hidden" style="margin-top: 5px;">
                     <div class="flex-container alignitemscenter" style="gap: 10px; flex-wrap: wrap;">
-                        <label class="checkbox_label" style="margin: 0;" title="Remove the enforced prefill text from the final pass result (keeps classic-prefill parity: the result is the continuation)">
+                        <label class="checkbox_label" style="margin: 0;" title="Remove the enforced prefill text from the final pass result (keeps classic-prefill parity: the result is the continuation)" data-i18n="[title]recast.pass.stripPrefixTitle">
                             <input type="checkbox" class="pass-prefill-strip" />
-                            <span>Strip prefix</span>
+                            <span data-i18n="recast.pass.stripPrefix">Strip prefix</span>
                         </label>
-                        <label class="flex-container alignitemscenter" style="margin: 0; gap: 5px;" title="Minimum characters the model must generate after the prefill before it is allowed to stop">
-                            <span style="white-space: nowrap;">Min chars after:</span>
+                        <label class="flex-container alignitemscenter" style="margin: 0; gap: 5px;" title="Minimum characters the model must generate after the prefill before it is allowed to stop" data-i18n="[title]recast.pass.minCharsAfterTitle">
+                            <span style="white-space: nowrap;" data-i18n="recast.pass.minCharsAfter">Min chars after:</span>
                             <input type="number" class="pass-prefill-min-chars text_pole" style="width: 70px;" value="80" min="1" max="10000" />
                         </label>
                     </div>

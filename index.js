@@ -15,9 +15,10 @@ export { loadSettings, saveSettings, defaultSettings };
 import { showDiffModal, initDiffViewer, requestDiffRetry } from "./util/diffViewer.js";
 import { swapProfile } from "./util/profileSwapper.js";
 import { presetManager } from "./ui/presetManager.js";
-import { buildPrefillSchema, unwrapFinal, unwrapPartial, auditEnforcement, stripEnforcedPrefix, sourceSupportsStructured, selfTest as structuredPrefillSelfTest } from "./util/structuredPrefill.js";
+import { buildPrefillSchema, unwrapFinal, unwrapPartial, auditEnforcement, auditEnvelopeParts, findEnvelopeParts, stripEnforcedPrefix, sourceSupportsStructured, isTruncatedResponse, selfTest as structuredPrefillSelfTest } from "./util/structuredPrefill.js";
 import { applyContextRegex, selfTest as contextRegexSelfTest } from "./util/contextRegex.js";
 import { isUserAtBottom, pinChatScroll } from "./util/chatScroll.js";
+import { tr, trFormat } from "./util/i18n.js";
 // Compatibility Extensions
 import { initCompatibilityListeners, shouldSkipStreamIntercept, shouldIgnoreMessageReceived } from "./util/compatibility.js";
 // UI
@@ -311,7 +312,7 @@ function showErrorToast(passName, error) {
             errorMsg = `HTTP ${statusCode}: ${errorMsg}`;
         }
 
-        toastr.error(`Check your Connection Profile. Error in pass "${passName}": ${errorMsg}`, "Recast Error", { timeOut: 12000 });
+        toastr.error(trFormat(`Check your Connection Profile. Error in pass "{pass}": {msg}`, "recast.toast.checkProfile", { pass: passName, msg: errorMsg }), tr("Recast Error", "recast.toast.titleError"), { timeOut: 12000 });
     }
 }
 
@@ -397,7 +398,7 @@ function safeUpdateMessageText(mesId, msg) {
 function populateConnectionDropdown(selectElement, currentValue) {
     const st = getST();
     selectElement.empty();
-    selectElement.append($("<option></option>").val("").text("Same as Current"));
+    selectElement.append($("<option></option>").val("").text(tr("Same as Current", "recast.connection.sameAsCurrent")));
     
     // Check if connection profiles extension is active
     if (!st.extensionSettings.disabledExtensions.includes('connection-manager') && st.extensionSettings.connectionManager && st.extensionSettings.connectionManager.profiles) {
@@ -441,13 +442,13 @@ function updateStructuredCompatWarning(item) {
 
     if (!profile) {
         warning.addClass("recast-compat-unknown").removeClass("recast-compat-bad");
-        warning.text("ℹ No connection profile resolves for this pass yet — structured prefill needs a Chat Completion profile whose source enforces json_schema patterns.");
+        warning.text(tr("ℹ No connection profile resolves for this pass yet — structured prefill needs a Chat Completion profile whose source enforces json_schema patterns.", "recast.compat.noProfile"));
         return;
     }
 
     if (String(profile.mode ?? "").toLowerCase() !== "cc") {
         warning.addClass("recast-compat-bad").removeClass("recast-compat-unknown");
-        warning.text(`⚠ '${profile.name}' is a Text Completion profile. Structured Prefill requires a Chat Completion profile; pick another profile or switch this pass prefill back to Message mode.`);
+        warning.text(trFormat(`⚠ '{name}' is a Text Completion profile. Structured Prefill requires a Chat Completion profile; pick another profile or switch this pass prefill back to Message mode.`, "recast.compat.textCompletion", { name: profile.name }));
         return;
     }
 
@@ -455,13 +456,13 @@ function updateStructuredCompatWarning(item) {
 
     if (compat === "unsupported") {
         warning.addClass("recast-compat-bad").removeClass("recast-compat-unknown");
-        warning.text(`⚠ '${profile.name}' (${profile.api}) does not enforce json_schema patterns — the structured prefill would be a no-op. Pick another profile or switch the prefill back to Message mode.`);
+        warning.text(trFormat(`⚠ '{name}' ({api}) does not enforce json_schema patterns — the structured prefill would be a no-op. Pick another profile or switch the prefill back to Message mode.`, "recast.compat.unsupported", { name: profile.name, api: profile.api }));
     } else if (compat === "envelope") {
         warning.addClass("recast-compat-unknown").removeClass("recast-compat-bad");
-        warning.text(`ℹ '${profile.name}' will use a Gemini-compatible structured envelope (fixed prefix + continuation). This requires the endpoint to support JSON Schema enum responses.`);
+        warning.text(trFormat(`ℹ '{name}' will use a Gemini-compatible structured envelope (fixed prefix + continuation). The prefix is enforced by the schema enum; the result is audited after generation.`, "recast.compat.envelope", { name: profile.name }));
     } else if (compat === "unknown") {
         warning.addClass("recast-compat-unknown").removeClass("recast-compat-bad");
-        warning.text(`ℹ '${profile.name}' is an OpenAI-compatible endpoint of unknown pattern enforcement — the result will be audited after generation.`);
+        warning.text(trFormat(`ℹ '{name}' is an OpenAI-compatible endpoint of unknown pattern enforcement — the result will be audited after generation.`, "recast.compat.unknown", { name: profile.name }));
     } else {
         warning.addClass("recast-structured-hidden").removeClass("recast-compat-bad recast-compat-unknown").text("");
     }
@@ -511,8 +512,8 @@ function addPassToUI(pass = null) {
         const isStructured = item.find(".pass-prefill-mode").val() === "structured";
         item.find(".pass-prefill-role").toggleClass("recast-structured-hidden", isStructured);
         item.find(".pass-prefill").attr("placeholder", isStructured
-            ? "Structured prefill: the model is forced to start its reply with this text (JSON Schema pattern)..."
-            : "Optional prefill...");
+            ? tr("Structured prefill: the model is forced to start its reply with this text (JSON Schema pattern)...", "recast.pass.prefillStructuredPlaceholder")
+            : tr("Optional prefill...", "recast.pass.prefillPlaceholder"));
         item.find(".pass-structured-options").toggleClass("recast-structured-hidden", !isStructured);
         updateStructuredCompatWarning(item);
     };
@@ -767,28 +768,29 @@ export async function runPass(pass, text, onChunk = null, mesId = null, run = nu
         const ConnectionProfile = resolveConnectionProfile(st, pass.connection || "");
         const TargetProfileName = getProfileNameById(st, ConnectionProfile);
         const OriginalProfileName = st.extensionSettings?.connectionManager?.selectedProfileName || getProfileNameById(st, resolveConnectionProfile(st, ""));
+        // Function scope: requestPass() reads the profile's max_tokens for structured requests.
+        const RequestProfile = getConnectionProfiles(st).find(p => p.id === ConnectionProfile) || null;
 
         if (isStructuredPrefill) {
             // Fail fast (no silent profile fallback): if the profile this pass actually uses
             // maps json_schema to a prompt hack, the pattern would never be enforced.
-            const RequestProfile = getConnectionProfiles(st).find(p => p.id === ConnectionProfile) || null;
             if (!RequestProfile) {
                 throw new Error(
-                    `Connection profile '${TargetProfileName || ConnectionProfile || "same as current"}' could not be resolved. ` +
-                    `Structured Prefill requires a selected Chat Completion profile.`
+                    trFormat(`Connection profile '{profile}' could not be resolved. ` +
+                        `Structured Prefill requires a selected Chat Completion profile.`, "recast.structured.profileNotResolved", { profile: TargetProfileName || ConnectionProfile || "same as current" })
                 );
             }
             if (String(RequestProfile.mode ?? "").toLowerCase() !== "cc") {
                 throw new Error(
-                    `Connection profile '${RequestProfile.name || ConnectionProfile}' is a Text Completion profile. ` +
-                    `Structured Prefill requires a Chat Completion profile.`
+                    trFormat(`Connection profile '{profile}' is a Text Completion profile. ` +
+                        `Structured Prefill requires a Chat Completion profile.`, "recast.structured.textCompletionProfile", { profile: RequestProfile.name || ConnectionProfile })
                 );
             }
             const structuredCapability = sourceSupportsStructured(RequestProfile.api, RequestProfile.model);
             if (structuredCapability === "unsupported") {
                 throw new Error(
-                    `Connection profile '${RequestProfile?.name || TargetProfileName || ConnectionProfile}' (${RequestProfile?.api || "unknown source"}) ` +
-                    `does not enforce json_schema structured outputs. Select a compatible profile or switch this pass prefill back to Message mode.`
+                    trFormat(`Connection profile '{profile}' ({api}) ` +
+                        `does not enforce json_schema structured outputs. Select a compatible profile or switch this pass prefill back to Message mode.`, "recast.structured.unsupportedSource", { profile: RequestProfile?.name || TargetProfileName || ConnectionProfile, api: RequestProfile?.api || "unknown source" })
                 );
             }
             // Native Gemini response schemas do not accept arbitrary regex patterns. Use a
@@ -842,6 +844,36 @@ export async function runPass(pass, text, onChunk = null, mesId = null, run = nu
 
         let result = "";
         let swappedProfile = false;
+        // Raw provider response of the most recent requestPass() attempt — the envelope
+        // audit needs the original {prefix, response} fields, which unwrapFinal() joins.
+        let lastRawResponse = null;
+
+        // Structured requests: the output budget is NOT capped by default. Thinking models
+        // spend tokens on reasoning BEFORE the JSON envelope, and a guessed max_tokens turns
+        // into a truncated reply (finish_reason=length) — so 0 / empty setting means no
+        // max_tokens is sent at all and the provider applies its own (large) default, exactly
+        // like classic passes. An explicit profile value or setting still wins when set; a
+        // truncated reply is then detected and reported, never retried blindly.
+        let structuredTokensBudget = null;
+        if (isStructuredPrefill) {
+            const profileTokens = Number(RequestProfile?.["max_tokens"]);
+            const settingTokens = Number(extension_settings[extensionName].structured_max_tokens);
+            if (Number.isFinite(profileTokens) && profileTokens > 0) {
+                structuredTokensBudget = Math.trunc(profileTokens);
+            } else if (Number.isFinite(settingTokens) && settingTokens > 0) {
+                structuredTokensBudget = Math.trunc(settingTokens);
+            }
+        }
+
+        function truncatedStructuredError() {
+            const hint = structuredTokensBudget
+                ? trFormat(`Current budget: max_tokens={budget} — raise "Structured Prefill Max Tokens" in the extension settings (0 = no limit).`, "recast.structured.truncatedBudgetHint", { budget: structuredTokensBudget })
+                : tr(`No max_tokens was sent, so the gateway's own cap was hit — set "Structured Prefill Max Tokens" to a value above it.`, "recast.structured.truncatedNoBudgetHint");
+            return new Error(
+                trFormat(`Structured prefill: the response was cut off by the output token limit (finish_reason={reason}) ` +
+                    `before the structured reply was complete. {hint}`, "recast.structured.truncated", { reason: "length", hint })
+            );
+        }
 
         async function requestPass(connectionProfileId, streamMode) {
             if (extension_settings[extensionName].legacy_api) {
@@ -865,7 +897,7 @@ export async function runPass(pass, text, onChunk = null, mesId = null, run = nu
             const createGenerator = await st.ConnectionManagerRequestService.sendRequest(
                 connectionProfileId,
                 messages,
-                undefined,
+                isStructuredPrefill ? (structuredTokensBudget ?? undefined) : undefined,
                 { stream: streamMode, extractData: !isStructuredPrefill },
                 isStructuredPrefill && structuredSchema ? { json_schema: structuredSchema.json_schema } : {}
             );
@@ -887,6 +919,10 @@ export async function runPass(pass, text, onChunk = null, mesId = null, run = nu
                         }
                     }
                 }
+                lastRawResponse = streamResult;
+                if (isStructuredPrefill && isTruncatedResponse(streamResult)) {
+                    throw truncatedStructuredError();
+                }
                 return isStructuredPrefill ? unwrapFinal(streamResult, structuredSchema) : streamResult;
             }
 
@@ -896,6 +932,13 @@ export async function runPass(pass, text, onChunk = null, mesId = null, run = nu
                     // the complete raw backend response (usually { choices: [...] }), not an
                     // ExtractedData wrapper. Pass the whole object so unwrapFinal can inspect
                     // choices/content/tool input across provider response shapes.
+                    lastRawResponse = createGenerator;
+                    // The partial-JSON salvage in findStructuredResponse() can recover a
+                    // non-empty "response" even from a truncated envelope, which would let a
+                    // cut-off reply pass the audit — check finish_reason first.
+                    if (isTruncatedResponse(createGenerator)) {
+                        throw truncatedStructuredError();
+                    }
                     const unwrappedResult = unwrapFinal(createGenerator, structuredSchema);
                     if (onChunk) onChunk(unwrappedResult);
                     return unwrappedResult;
@@ -942,12 +985,28 @@ export async function runPass(pass, text, onChunk = null, mesId = null, run = nu
             // Providers that accept json_schema but ignore the constraint, or return only
             // the fixed envelope prefix, must fail the pass rather than silently reusing the
             // previous text as if this step had succeeded.
-            const enforcementOk = !!result && auditEnforcement(result, structuredSchema.pattern);
+            //
+            // Envelope mode: the provider enforces the prefix via the enum (no regex in the
+            // schema), so audit the separate {prefix, response} fields, then validate the
+            // JOINED text against envelopePattern — which tolerates the leading newline /
+            // whitespace Gemini models prepend to the response field. The old code applied
+            // the provider-oriented pattern directly to the joined text, so a compliant
+            // Gemini reply with a leading "\n" failed the audit and killed the pass.
+            let enforcementOk;
+            if (structuredSchema.envelope) {
+                const parts = findEnvelopeParts(lastRawResponse);
+                const prefixPartsOk = parts ? auditEnvelopeParts(parts, structuredSchema) : false;
+                const joinedOk = !!result && auditEnforcement(result, structuredSchema.envelopePattern);
+                enforcementOk = prefixPartsOk || joinedOk;
+                logDebug(`Pass ${pass.name}: envelope audit partsOk=${prefixPartsOk}, joinedOk=${joinedOk}`);
+            } else {
+                enforcementOk = !!result && auditEnforcement(result, structuredSchema.pattern);
+            }
             if (!enforcementOk) {
-                const warnMessage = `Pass "${pass.name}": the provider did not return a valid structured prefill response (missing prefix or continuation).`;
+                const warnMessage = trFormat(`Pass "{pass}": the provider did not return a valid structured prefill response (missing prefix or continuation).`, "recast.structured.enforceFailed", { pass: pass.name });
                 console.warn("Recast: " + warnMessage, { resultLength: String(result ?? '').length, envelope: !!structuredSchema.envelope });
                 if (typeof toastr !== 'undefined' && toastr.warning) {
-                    toastr.warning(warnMessage, "Recast", { timeOut: 9000 });
+                    toastr.warning(warnMessage, tr("Recast", "recast.toast.title"), { timeOut: 9000 });
                 }
                 throw new Error(warnMessage);
             }
@@ -956,7 +1015,7 @@ export async function runPass(pass, text, onChunk = null, mesId = null, run = nu
             if (pass.prefillStrip !== false) {
                 result = stripEnforcedPrefix(result, structuredSchema);
                 if (!result.trim()) {
-                    throw new Error(`Pass "${pass.name}": structured prefill returned no continuation after the prefix.`);
+                    throw new Error(trFormat(`Pass "{pass}": structured prefill returned no continuation after the prefix.`, "recast.structured.noContinuation", { pass: pass.name }));
                 }
             }
         }
@@ -1344,7 +1403,7 @@ function makeRetryHandler(run) {
         };
 
         if (!run || run.messageId === null || run.messageId === undefined) {
-            abortRetry("Cannot retry: the original message is no longer available.");
+            abortRetry(tr("Cannot retry: the original message is no longer available.", "recast.retry.noOriginal"));
             return;
         }
 
@@ -1357,7 +1416,7 @@ function makeRetryHandler(run) {
             const snapshot = _passSnapshots[scope - 1];
             const validScope = Array.isArray(passes) && scope >= 1 && scope <= passes.length;
             if (!validScope || typeof snapshot !== "string") {
-                abortRetry("Cannot retry from this pass — no recorded snapshot for it.");
+                abortRetry(tr("Cannot retry from this pass — no recorded snapshot for it.", "recast.retry.noSnapshot"));
                 return;
             }
             chainInput = snapshot.startsWith(prefix) ? snapshot.slice(prefix.length) : snapshot;
@@ -1365,7 +1424,7 @@ function makeRetryHandler(run) {
         }
 
         if (!Array.isArray(passes) || passes.length === 0) {
-            abortRetry("Cannot retry: no passes recorded for this run.");
+            abortRetry(tr("Cannot retry: no passes recorded for this run.", "recast.retry.noPasses"));
             return;
         }
 
@@ -1518,7 +1577,7 @@ jQuery(async () => {
     
     $("#recast_run_pipeline").on("click", () => {
         if (!extension_settings[extensionName].enabled) {
-            toastr.warning("Recast extension is currently disabled.");
+            toastr.warning(tr("Recast extension is currently disabled.", "recast.toast.disabled"));
             return;
         }
         const st = getST();
@@ -1527,7 +1586,7 @@ jQuery(async () => {
         if (lastMsg && !lastMsg.is_user) {
             runPipeline(lastMsg.mes, mesId);
         } else {
-            toastr.warning("No AI message found to process.");
+            toastr.warning(tr("No AI message found to process.", "recast.toast.noAiMessage"));
         }
     });
     
@@ -1559,7 +1618,7 @@ jQuery(async () => {
     $(document).on("click", ".recast-msg-btn", function(e) {
         e.stopPropagation();
         if (!extension_settings[extensionName].enabled) {
-            toastr.warning("Recast extension is currently disabled.");
+            toastr.warning(tr("Recast extension is currently disabled.", "recast.toast.disabled"));
             return;
         }
 
@@ -1577,7 +1636,7 @@ jQuery(async () => {
         if (msg) {
             runPipeline(msg.mes, parseInt(mesId, 10));
         } else {
-            toastr.warning("Could not find message data.");
+            toastr.warning(tr("Could not find message data.", "recast.toast.noMessageData"));
         }
     });
 
@@ -1585,48 +1644,48 @@ jQuery(async () => {
     // Short tap stays the simple path (full pipeline) — the menu is the power path.
     function openRecastPassMenu(anchorEl) {
         if (!extension_settings[extensionName].enabled) {
-            toastr.warning("Recast extension is currently disabled.");
+            toastr.warning(tr("Recast extension is currently disabled.", "recast.toast.disabled"));
             return;
         }
         const idx = presetManager.getActivePresetIndex();
         if (idx === -1) {
-            toastr.warning("No active Recast preset.");
+            toastr.warning(tr("No active Recast preset.", "recast.toast.noActivePreset"));
             return;
         }
         const enabledPasses = extension_settings[extensionName].presets[idx].passes.filter(p => p.enabled);
         if (enabledPasses.length === 0) {
-            toastr.warning("No enabled passes in the active preset.");
+            toastr.warning(tr("No enabled passes in the active preset.", "recast.toast.noEnabledPasses"));
             return;
         }
 
         const mesId = parseInt($(anchorEl).closest('.mes').attr('mesid'), 10);
         if (Number.isNaN(mesId)) {
-            toastr.warning("Could not find message data.");
+            toastr.warning(tr("Could not find message data.", "recast.toast.noMessageData"));
             return;
         }
 
         const items = [
-            { label: "All passes", icon: "fa-hand-sparkles", title: "Run the whole pipeline" },
+            { label: tr("All passes", "recast.menu.allPasses"), icon: "fa-hand-sparkles", title: tr("Run the whole pipeline", "recast.menu.allPassesTitle") },
             ...enabledPasses.map((p, i) => ({
                 label: `${i + 1} · ${p.name}`,
                 icon: "fa-play",
-                title: `Run only "${p.name}" on this message`,
+                title: trFormat(`Run only "{pass}" on this message`, "recast.menu.runOnlyTitle", { pass: p.name }),
             })),
         ];
 
         openContextMenu({
             anchor: anchorEl,
-            header: "Run on this message",
+            header: tr("Run on this message", "recast.menu.runOnMessage"),
             items,
             zIndex: 10002, // above the progress bar (10000), below the modals (19999)
             onSelect: (itemIndex) => {
                 if (isProcessing) {
-                    toastr.warning("A Recast pipeline is already running.");
+                    toastr.warning(tr("A Recast pipeline is already running.", "recast.toast.alreadyRunning"));
                     return;
                 }
                 const msg = getST().chat[mesId];
                 if (!msg) {
-                    toastr.warning("Could not find message data.");
+                    toastr.warning(tr("Could not find message data.", "recast.toast.noMessageData"));
                     return;
                 }
                 if (itemIndex === 0) {
@@ -1652,15 +1711,15 @@ jQuery(async () => {
             return;
         }
         const items = [
-            { label: "Full pipeline", icon: "fa-rotate-right", title: "Re-run every pass that produced this result" },
+            { label: tr("Full pipeline", "recast.menu.fullPipeline"), icon: "fa-rotate-right", title: tr("Re-run every pass that produced this result", "recast.menu.fullPipelineTitle") },
             ...Array.from({ length: tailCount }, (_, i) => ({
-                label: `From pass ${i + 1}: ${passes[i].name}`,
+                label: trFormat(`From pass {n}: {pass}`, "recast.menu.fromPass", { n: i + 1, pass: passes[i].name }),
                 title: `Re-run passes ${i + 1}\u2013${passes.length} from the recorded text before "${passes[i].name}"`,
             })),
         ];
         openContextMenu({
             anchor: el,
-            header: "Retry scope",
+            header: tr("Retry scope", "recast.menu.retryScope"),
             items,
             zIndex: 20001, // above the diff modal (20000)
             onSelect: (itemIndex) => requestDiffRetry(itemIndex === 0 ? "all" : itemIndex),

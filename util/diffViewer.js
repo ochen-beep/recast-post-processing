@@ -331,6 +331,7 @@ let _currentStep = 0;
 let _lastRenderedValue = null;
 
 import { extension_settings } from "../../../../extensions.js";
+import { tr, trFormat } from "./i18n.js";
 import { Popup } from "../../../../popup.js";
 
 //
@@ -349,8 +350,8 @@ function buildSteps(snapshots, passNames) {
     steps.push({
         oldText: snapshots[0],
         newText: snapshots[snapshots.length - 1],
-        oldLabel: "Original",
-        newLabel: "Final"
+        oldLabel: tr("Original", "recast.diff.original"),
+        newLabel: tr("Final", "recast.diff.final")
     });
 
     // Steps 1..N: incremental diffs between consecutive passes
@@ -358,9 +359,9 @@ function buildSteps(snapshots, passNames) {
         steps.push({
             oldText: snapshots[i],
             newText: snapshots[i + 1],
-            oldLabel: i === 0 ? "Original" : `Pass ${i}`,
-            newLabel: `Pass ${i + 1}`,
-            caption: i === 0 ? "Original → Pass 1" : `Pass ${i} → Pass ${i + 1}`,
+            oldLabel: i === 0 ? tr("Original", "recast.diff.original") : trFormat(`Pass {n}`, "recast.diff.labelPass", { n: i }),
+            newLabel: trFormat(`Pass {n}`, "recast.diff.labelPass", { n: i + 1 }),
+            caption: i === 0 ? tr("Original → Pass 1", "recast.diff.captionOriginalToPass") : trFormat(`Pass {a} → Pass {b}`, "recast.diff.captionPassToPass", { a: i, b: i + 1 }),
             passName: getPassName(i + 1)
         });
     }
@@ -490,8 +491,8 @@ export function showDiffModal(originalText, transformedText, onAccept, onReject 
         renderFullDiff();
 
         // Reset panel labels to defaults
-        $(".rc-diff-original-header .rc-diff-panel-label").text("Original");
-        $(".rc-diff-transformed-header .rc-diff-panel-label").text("Transformed");
+        $(".rc-diff-original-header .rc-diff-panel-label").text(tr("Original", "recast.diff.original"));
+        $(".rc-diff-transformed-header .rc-diff-panel-label").text(tr("Transformed", "recast.diff.transformed"));
 
         if (extension_settings["Recast"] && extension_settings["Recast"].disable_editable_diff) {
             $("#recast_diff_transformed").hide();
@@ -542,8 +543,8 @@ export async function requestDiffRetry(scope = "all") {
     const value = $("#recast_diff_transformed").val() ?? "";
     if (_initialTransformed !== null && value !== _initialTransformed) {
         const ok = await Popup.show.confirm(
-            "Retry",
-            "You edited the result. Retry will discard your edits and re-run from the recorded text. Continue?",
+            tr("Retry", "recast.diff.retry"),
+            tr("You edited the result. Retry will discard your edits and re-run from the recorded text. Continue?", "recast.retry.confirmEdits"),
         );
         if (!ok) return; // keep the modal (and the edits) on screen
     }
@@ -693,7 +694,7 @@ export function initDiffViewer() {
         try {
             if (!$("#recast_diff_modal").is(":visible")) return;
             if (_currentStep !== 0) {
-                toastr.info("Click-to-revert works on the Full Diff step only.");
+                toastr.info(tr("Click-to-revert works on the Full Diff step only.", "recast.diff.clickToRevert"));
                 return;
             }
             if (!this.dataset.i) return; // non-interactive render (defensive)
@@ -733,7 +734,7 @@ export function initDiffViewer() {
         try {
             if (!$("#recast_diff_modal").is(":visible")) return;
             if (_currentStep !== 0) {
-                toastr.info("Click-to-restore works on the Full Diff step only.");
+                toastr.info(tr("Click-to-restore works on the Full Diff step only.", "recast.diff.clickToRestore"));
                 return;
             }
             if (!this.dataset.d) return; // non-interactive render (defensive)
