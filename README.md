@@ -13,7 +13,6 @@ Install: Extensions menu → Install Extension → paste this repository URL (or
 - Retry from the diff view: the whole chain or from a specific pass
 - Per-message context menu: run the pipeline or a single selected pass
 - Click words in the full diff to revert or restore individual changes
-- Stop actually aborts the HTTP request — generation stops immediately
 - Russian localization
 
 Removed from upstream: Dynamic Substitution, Reopen Diff button.
