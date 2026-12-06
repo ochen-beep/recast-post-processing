@@ -43,30 +43,16 @@ export async function initCompatibilityListeners(onHideNextAiMessageReArm) {
 
 // EVENT CHECKS
 /**
- * Checks if the stream intercept should be skipped due to other active extensions
+ * True when another extension currently owns the generation (so Recast must skip its
+ * stream intercept and ignore MESSAGE_RECEIVED). Only meaningful in compatibility mode.
  * @param {boolean} compatibilityModeEnabled - Whether compatibility mode is enabled in settings
- * @returns {boolean} True if it should be skipped
+ * @returns {boolean}
  */
-export function shouldSkipStreamIntercept(compatibilityModeEnabled) {
-    if (!compatibilityModeEnabled) return;
+export function shouldYieldToOtherExtensions(compatibilityModeEnabled) {
+    if (!compatibilityModeEnabled) return false;
 
     if (isSteppedThinkingRunning()) {
-        console.warn(`${LOG_PREFIX} [shouldSkipStreamIntercept] true because [isSteppedThinkingRunning].`);
-        return true;
-    }
-    return false;
-}
-
-/**
- * Checks if MESSAGE_RECEIVED should be ignored due to other active extensions
- * @param {boolean} compatibilityModeEnabled - Whether compatibility mode is enabled in settings
- * @returns {boolean} True if it should be ignored
- */
-export function shouldIgnoreMessageReceived(compatibilityModeEnabled) {
-    if (!compatibilityModeEnabled) return;
-
-    if (isSteppedThinkingRunning()) {
-        console.warn(`${LOG_PREFIX} [shouldIgnoreMessageReceived] true because [isSteppedThinkingRunning].`);
+        console.warn(`${LOG_PREFIX} yielding to Stepped Thinking.`);
         return true;
     }
     return false;

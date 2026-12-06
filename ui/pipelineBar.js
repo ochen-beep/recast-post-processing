@@ -1,4 +1,4 @@
-// If streaming is on, makes the pipeline bar compare word count between the last pass and the one right now, kinda trying to make it show progress. Doesn't work with hyperfast models.
+// If streaming is on, makes the pipeline bar compare text length between the last pass and the one right now, kinda trying to make it show progress. Doesn't work with hyperfast models.
 import { tr, trFormat } from "../util/i18n.js";
 
 export class PipelineBar {
@@ -7,17 +7,16 @@ export class PipelineBar {
         this.progressText = null;
         this.progressFill = null;
         this.formShield = null;
-        
+
         this.totalPasses = 0;
         this.currentPassIndex = 0;
         this.basePercent = 0;
         this.passPercentInfluence = 0;
-        this.previousPassLength = 0;
+        // Length of the previous pass's text — the yardstick the current stream is
+        // measured against. Char length, not word count: the bar is an estimate either
+        // way, and counting words per chunk is wasted work for a guess.
+        this.previousPassLength = 1;
         this.isActive = false;
-
-        // Incremental word-count cache (see _countWordsIncremental)
-        this._cachedTextLength = 0;
-        this._cachedWords = 0;
     }
 
     init(stopCallback) {
@@ -32,43 +31,14 @@ export class PipelineBar {
         });
     }
 
-    _countWords(text) {
-        const m = text?.match(/\S+/g);
-        return m ? m.length : 0;
-    }
-
-    // Chunks arrive as cumulative text; counting the whole text per chunk would be
-    // O(total²) over a long stream. Count only the delta and drop a word that was
-    // split across the chunk seam (already counted by the previous chunk).
-    _countWordsIncremental(text) {
-        const len = text.length;
-        if (len < this._cachedTextLength) {
-            // Text shrank (new pass) — recount from scratch
-            this._cachedWords = this._countWords(text);
-        } else {
-            const delta = text.slice(this._cachedTextLength);
-            let deltaWords = delta.match(/\S+/g)?.length ?? 0;
-            const prevChar = text[this._cachedTextLength - 1];
-            const nextChar = delta[0];
-            if (deltaWords > 0 && /\S/.test(prevChar ?? '') && /\S/.test(nextChar ?? '')) {
-                deltaWords--;
-            }
-            this._cachedWords += deltaWords;
-        }
-        this._cachedTextLength = len;
-        return this._cachedWords;
-    }
-
     start(totalPasses, initialText) {
         this.totalPasses = totalPasses;
-        const text = initialText || '';
-        this._cachedTextLength = text.length;
-        this._cachedWords = this._countWords(text);
-        const wc = this._cachedWords;
-        this.previousPassWords = wc > 0 ? wc : 1;
+        this.previousPassLength = Math.max(1, (initialText || '').length);
         this.isActive = true;
-        
-        this.progressBar.fadeIn(200);
+
+        // show()/hide(): jQuery animations may be disabled (fx.off under reduced
+        // motion), and then fadeIn/fadeOut never change display.
+        this.progressBar.show();
         this.progressText.text(tr(`Starting pipeline...`, "recast.progress.starting"));
         this.progressFill.css("width", `0%`);
         this.formShield.addClass("recast-input-active");
@@ -78,24 +48,26 @@ export class PipelineBar {
         this.currentPassIndex = index;
         this.basePercent = (index / this.totalPasses) * 100;
         this.passPercentInfluence = (1 / this.totalPasses) * 100;
-        
+
         this.progressText.text(trFormat(`Pass {index}/{total}: {name}`, "recast.progress.pass", { index: index + 1, total: this.totalPasses, name: passName }));
         this.progressFill.css("width", `${this.basePercent}%`);
     }
 
     updateChunk(currentText) {
         if (!this.isActive || this.totalPasses === 0) return;
-        
+
         // Progress up to influence minus 5%
         const maxChunkInfluence = Math.max(0, this.passPercentInfluence - 5);
-        const currentWords = this._countWordsIncremental(currentText);
-        
-        if (currentWords >= this.previousPassWords) {
-            this.previousPassWords = currentWords + 10;
+        const currentLength = currentText?.length ?? 0;
+
+        // The stream outgrew the yardstick — let the target recede so the bar
+        // approaches its slot instead of pegging at 100% mid-pass.
+        if (currentLength >= this.previousPassLength) {
+            this.previousPassLength = currentLength + 50;
         }
 
-        const ratio = Math.min(currentWords / this.previousPassWords, 1.0);
-        
+        const ratio = Math.min(currentLength / this.previousPassLength, 1.0);
+
         const currentPercent = this.basePercent + (ratio * maxChunkInfluence);
         this.progressFill.css("width", `${currentPercent}%`);
     }
@@ -104,12 +76,8 @@ export class PipelineBar {
         // Snap to the end of this pass's full slot before moving to the next
         const endPercent = this.basePercent + this.passPercentInfluence;
         this.progressFill.css("width", `${endPercent}%`);
-        // Re-baseline the counter for the next pass's stream
-        const text = finalText || '';
-        this._cachedTextLength = text.length;
-        this._cachedWords = this._countWords(text);
-        const wc = this._cachedWords;
-        this.previousPassWords = wc > 0 ? wc : 1;
+        // Re-baseline the yardstick for the next pass's stream
+        this.previousPassLength = Math.max(1, (finalText || '').length);
     }
 
     complete() {
@@ -123,7 +91,7 @@ export class PipelineBar {
 
     hide() {
         this.isActive = false;
-        this.progressBar.fadeOut(300);
+        this.progressBar.hide();
         this.formShield.removeClass("recast-input-active");
     }
 }

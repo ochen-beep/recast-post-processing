@@ -29,10 +29,29 @@ export const defaultSettings = {
     active_preset: "Default Preset"
 };
 
+// [elementId, settingsKey, kind] — kind "int" parses the input value, anything else is a checkbox.
+const SETTINGS_BINDINGS = [
+    ["recast_enabled", "enabled"],
+    ["recast_autorun", "autorun"],
+    ["recast_inject", "inject"],
+    ["recast_replace_inline", "replace_inline"],
+    ["recast_hide_until_last", "hide_until_last"],
+    ["recast_stream_pipeline", "stream_pipeline"],
+    ["recast_debug_mode", "debug_mode"],
+    ["recast_disable_editable_diff", "disable_editable_diff"],
+    ["recast_regex_on_output", "regex_on_output"],
+    ["recast_regex_on_context", "regex_on_context"],
+    ["recast_legacy_api", "legacy_api"],
+    ["recast_compatibility", "compatibility_mode"],
+    ["recast_scene_context_as_roles", "scene_context_as_roles"],
+    ["recast_min_chars", "min_chars", "int"],
+    ["recast_structured_max_tokens", "structured_max_tokens", "int"],
+];
+
 export function initSettingsListeners() {
-    $("#recast_enabled, #recast_autorun, #recast_inject, #recast_replace_inline, #recast_hide_until_last, #recast_stream_pipeline, #recast_debug_mode, #recast_disable_editable_diff, #recast_regex_on_output, #recast_regex_on_context, #recast_legacy_api, #recast_compatibility, #recast_scene_context_as_roles").on("change", saveSettings);
-    $("#recast_min_chars").on("input change", saveSettings);
-    $("#recast_structured_max_tokens").on("input change", saveSettings);
+    for (const [id, , kind] of SETTINGS_BINDINGS) {
+        $(`#${id}`).on(kind === "int" ? "input change" : "change", saveSettings);
+    }
 
     // Compatibility warn
     $("#recast_compatibility").on("change", function() {
@@ -49,43 +68,24 @@ export async function loadSettings() {
     extension_settings[extensionName] = Object.assign(structuredClone(defaultSettings), extension_settings[extensionName] || {});
     delete extension_settings[extensionName].apply_regex_prompts; // removed setting (its prompt-level regex double-applied per-message rules)
 
-    $("#recast_enabled").prop("checked", extension_settings[extensionName].enabled);
-    $("#recast_autorun").prop("checked", extension_settings[extensionName].autorun);
-    $("#recast_inject").prop("checked", extension_settings[extensionName].inject);
-    $("#recast_replace_inline").prop("checked", extension_settings[extensionName].replace_inline);
-    $("#recast_hide_until_last").prop("checked", extension_settings[extensionName].hide_until_last);
-    $("#recast_stream_pipeline").prop("checked", extension_settings[extensionName].stream_pipeline);
-    $("#recast_debug_mode").prop("checked", extension_settings[extensionName].debug_mode);
-    $("#recast_disable_editable_diff").prop("checked", extension_settings[extensionName].disable_editable_diff);
-    $("#recast_regex_on_output").prop("checked", extension_settings[extensionName].regex_on_output);
-    $("#recast_regex_on_context").prop("checked", extension_settings[extensionName].regex_on_context);
-    $("#recast_legacy_api").prop("checked", extension_settings[extensionName].legacy_api);
-    $("#recast_compatibility").prop("checked", extension_settings[extensionName].compatibility_mode);
-    $("#recast_scene_context_as_roles").prop("checked", extension_settings[extensionName].scene_context_as_roles);
-    $("#recast_min_chars").val(extension_settings[extensionName].min_chars ?? 0);
-    $("#recast_structured_max_tokens").val(extension_settings[extensionName].structured_max_tokens ?? 0);
+    const settings = extension_settings[extensionName];
+    for (const [id, key, kind] of SETTINGS_BINDINGS) {
+        if (kind === "int") $(`#${id}`).val(settings[key] ?? 0);
+        else $(`#${id}`).prop("checked", settings[key]);
+    }
 
     presetManager.populatePresetDropdown();
     presetManager.loadActivePreset();
 }
 
 export function saveSettings() {
-    extension_settings[extensionName].enabled = $("#recast_enabled").prop("checked");
-    extension_settings[extensionName].autorun = $("#recast_autorun").prop("checked");
-    extension_settings[extensionName].inject = $("#recast_inject").prop("checked");
-    extension_settings[extensionName].replace_inline = $("#recast_replace_inline").prop("checked");
-    extension_settings[extensionName].hide_until_last = $("#recast_hide_until_last").prop("checked");
-    extension_settings[extensionName].stream_pipeline = $("#recast_stream_pipeline").prop("checked");
-    extension_settings[extensionName].debug_mode = $("#recast_debug_mode").prop("checked");
-    extension_settings[extensionName].disable_editable_diff = $("#recast_disable_editable_diff").prop("checked");
-    extension_settings[extensionName].regex_on_output = $("#recast_regex_on_output").prop("checked");
-    extension_settings[extensionName].regex_on_context = $("#recast_regex_on_context").prop("checked");
-    extension_settings[extensionName].legacy_api = $("#recast_legacy_api").prop("checked");
-    extension_settings[extensionName].compatibility_mode = $("#recast_compatibility").prop("checked");
-    extension_settings[extensionName].scene_context_as_roles = $("#recast_scene_context_as_roles").prop("checked");
-    extension_settings[extensionName].min_chars = parseInt($("#recast_min_chars").val(), 10) || 0;
-    extension_settings[extensionName].structured_max_tokens = parseInt($("#recast_structured_max_tokens").val(), 10) || 0;
-    
+    const settings = extension_settings[extensionName];
+    for (const [id, key, kind] of SETTINGS_BINDINGS) {
+        settings[key] = kind === "int"
+            ? parseInt($(`#${id}`).val(), 10) || 0
+            : $(`#${id}`).prop("checked");
+    }
+
     presetManager.saveActivePreset();
     saveSettingsDebounced();
 }

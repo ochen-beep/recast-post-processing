@@ -5,3 +5,20 @@
 *.log
 *.txt
 /.zcode
+
+# Local QA working documents (not part of the published fork)
+docs/TEST_PLAN.md
+docs/MANUAL_TEST_PLAN.md
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor junk
+*.swp
+*~
+
+# Build / tooling
+node_modules/
+*.zip

@@ -18,6 +18,30 @@
 
 const NEWLINE_TOKEN_DEFAULT = '<NL>';
 
+// Ordered traversal keys for digging assistant content out of provider response
+// wrappers: content/tool arguments are more likely to be the structured output than
+// incidental metadata fields. Shared by findStructuredResponse and findStringField.
+const PREFERRED_KEYS = [
+    'parsed',
+    'output_parsed',
+    'message',
+    'choices',
+    'content',
+    'text',
+    'tool_calls',
+    'tool_use',
+    'tool_call',
+    'function',
+    'arguments',
+    'input',
+    'parameters',
+    'candidates',
+    'parts',
+    'output',
+    'result',
+    'data',
+];
+
 const SOURCES_UNSUPPORTED = new Set([
     // These map `json_schema` to prompt hacks / forced tooling on the SillyTavern server,
     // so neither the regex pattern nor the structured-prefill contract is reliable there.
@@ -376,30 +400,7 @@ function findStructuredResponse(raw, seen = new Set()) {
         if (partResult !== null) return partResult;
     }
 
-    // Ordered traversal matters: assistant content/tool arguments are more likely to be
-    // the structured output than incidental metadata fields.
-    const preferredKeys = [
-        'parsed',
-        'output_parsed',
-        'message',
-        'choices',
-        'content',
-        'text',
-        'tool_calls',
-        'tool_use',
-        'tool_call',
-        'function',
-        'arguments',
-        'input',
-        'parameters',
-        'candidates',
-        'parts',
-        'output',
-        'result',
-        'data',
-    ];
-
-    for (const key of preferredKeys) {
+    for (const key of PREFERRED_KEYS) {
         if (!(key in raw)) continue;
         const candidate = raw[key];
         const result = findStructuredResponse(candidate, seen);
@@ -452,28 +453,7 @@ function findStringField(raw, fieldName, seen = new Set()) {
 
     if (typeof raw[fieldName] === 'string') return raw[fieldName];
 
-    const preferredKeys = [
-        'parsed',
-        'output_parsed',
-        'message',
-        'choices',
-        'content',
-        'text',
-        'tool_calls',
-        'tool_use',
-        'tool_call',
-        'function',
-        'arguments',
-        'input',
-        'parameters',
-        'candidates',
-        'parts',
-        'output',
-        'result',
-        'data',
-    ];
-
-    for (const key of preferredKeys) {
+    for (const key of PREFERRED_KEYS) {
         if (!(key in raw)) continue;
         const result = findStringField(raw[key], fieldName, seen);
         if (result !== null) return result;
@@ -573,6 +553,24 @@ function findFinishReason(raw, seen = new Set()) {
 export function isTruncatedResponse(raw) {
     const reason = findFinishReason(raw);
     return reason === 'length' || reason === 'MAX_TOKENS';
+}
+
+/**
+ * A streamed reply arrives as accumulated text and SillyTavern's stream carries no finish
+ * reason, so the only truncation signal is structural: the JSON `response` string was
+ * opened but the stream ended before its closing quote.
+ * @param {string} rawText
+ * @returns {boolean}
+ */
+export function isTruncatedStream(rawText) {
+    if (typeof rawText !== 'string' || !rawText.trim()) return false;
+    try {
+        JSON.parse(rawText);
+        return false;
+    } catch {
+        // Not a complete JSON document — fall through to the structural check.
+    }
+    return /"response"\s*:\s*"/.test(rawText) && !/"response"\s*:\s*"(?:[^"\\]|\\.)*"/.test(rawText);
 }
 
 export function unwrapFinal(raw, schema = null) {

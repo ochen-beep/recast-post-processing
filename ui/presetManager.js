@@ -93,6 +93,7 @@ export const presetManager = {
                 injectWorldInfo: $(this).find(".pass-inject-world-info").prop("checked"),
                 injectWIOutlets: $(this).find(".pass-inject-wi-outlets").prop("checked"),
                 includeCharCard: $(this).find(".pass-include-char-card").prop("checked"),
+                includePersona: $(this).find(".pass-include-persona").prop("checked"),
                 includeSceneContext: $(this).find(".pass-include-scene-context").prop("checked")
             });
         });
